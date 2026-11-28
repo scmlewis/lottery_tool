@@ -27,7 +27,7 @@ export default function App() {
   const [activities, setActivities] = usePersistedState<ActivityEntry[]>(STORAGE_KEYS.activities, []);
   const lastWinner = winnerHistory[0];
 
-  const { toggleDisplayMode } = useDisplayMode();
+  const { toggleDisplayMode, isDisplayMode } = useDisplayMode();
 
   const handleSettingsChange = (newSettings: Settings) => {
     setSettings(newSettings);
@@ -40,6 +40,19 @@ export default function App() {
       name,
     };
     setContestants((prev) => [...prev, newContestant]);
+  };
+
+  const handleAddContestants = (names: string[]) => {
+    const stamp = Date.now();
+    const created: Contestant[] = names.map((name, i) => ({
+      id: `item-${stamp}-${i}`,
+      name,
+    }));
+    setContestants((prev) => [...prev, ...created]);
+  };
+
+  const handleClearContestants = () => {
+    setContestants([]);
   };
 
   const handleDeleteContestant = (id: string) => {
@@ -102,15 +115,9 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-on-surface font-sans pb-36 select-none relative">
+    <div className="min-h-screen bg-background text-on-surface font-sans pb-36 relative">
       <header className="fixed top-0 w-full z-40 bg-[#131313]/90 backdrop-blur-md border-b border-white/5 flex justify-between items-center px-6 h-16 shadow-lg">
         <div className="flex items-center gap-4">
-          <button
-            onClick={() => setMode('dashboard')}
-            className="text-primary hover:opacity-85 transition-opacity active:scale-95 cursor-pointer flex items-center justify-center p-1 rounded"
-          >
-            <span className="material-symbols-outlined text-2xl">menu</span>
-          </button>
           <h1
             onClick={() => setMode('dashboard')}
             className="text-xl font-bold tracking-tighter text-primary font-headline cursor-pointer select-none"
@@ -123,14 +130,18 @@ export default function App() {
             onClick={toggleDisplayMode}
             className="text-primary hover:opacity-85 transition-opacity active:scale-95 cursor-pointer flex items-center justify-center p-1 rounded"
             title="Display Mode"
+            aria-label="Toggle display mode"
           >
-            <span className="material-symbols-outlined text-2xl">fullscreen</span>
+            <span className="material-symbols-outlined text-2xl" aria-hidden="true">fullscreen</span>
           </button>
           <button
             onClick={() => setShowSettings(!showSettings)}
             className={`text-primary hover:opacity-85 transition-opacity active:scale-95 cursor-pointer flex items-center justify-center p-1 rounded ${showSettings ? 'rotate-45' : ''} transition-transform duration-300`}
+            aria-label="Settings"
+            aria-haspopup="dialog"
+            aria-expanded={showSettings}
           >
-            <span className="material-symbols-outlined text-2xl">settings</span>
+            <span className="material-symbols-outlined text-2xl" aria-hidden="true">settings</span>
           </button>
         </div>
       </header>
@@ -149,11 +160,13 @@ export default function App() {
           )}
           {mode === 'wheel' && (
             <WheelView
-              key="wheel"
-              contestants={contestants}
-              onAddContestant={handleAddContestant}
-              onDeleteContestant={handleDeleteContestant}
-              winnerHistory={winnerHistory}
+            key="wheel"
+            contestants={contestants}
+            onAddContestant={handleAddContestant}
+            onAddContestants={handleAddContestants}
+            onDeleteContestant={handleDeleteContestant}
+            onClearContestants={handleClearContestants}
+            winnerHistory={winnerHistory}
               onAddWinner={handleAddWinner}
               onAddActivity={handleAddActivity}
               settings={settings}
@@ -195,12 +208,23 @@ export default function App() {
             >
               {m === 'dashboard' ? 'dashboard' : m === 'wheel' ? 'casino' : m === 'number' ? 'filter_7' : 'group'}
             </span>
-            <span className="font-sans text-[9px] uppercase tracking-wider font-extrabold mt-0.5">
+            <span className="font-sans text-[11px] uppercase tracking-wider font-extrabold mt-0.5">
               {m.charAt(0).toUpperCase() + m.slice(1)}
             </span>
           </button>
         ))}
       </nav>
+
+      {isDisplayMode && (
+        <button
+          onClick={toggleDisplayMode}
+          className="fixed top-4 right-4 z-[70] flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#131313]/80 backdrop-blur border border-primary/20 text-primary text-xs font-bold uppercase tracking-widest opacity-50 hover:opacity-100 transition-opacity cursor-pointer"
+          aria-label="Exit display mode"
+        >
+          <span className="material-symbols-outlined text-base" aria-hidden="true">close</span>
+          Exit
+        </button>
+      )}
 
       <SettingsDrawer
         isOpen={showSettings}

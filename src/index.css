@@ -4,7 +4,7 @@
 
 @layer base {
   body {
-    @apply bg-background text-on-surface font-sans select-none;
+    @apply bg-background text-on-surface font-sans;
   }
 }
 
@@ -58,6 +58,40 @@
 
 .cursor-hidden {
   cursor: none !important;
+}
+
+/* Display mode (projector view): hide app chrome, leave only the active view. */
+body.display-mode header,
+body.display-mode nav {
+  display: none !important;
+}
+
+body.display-mode main {
+  padding-top: 1.5rem !important;
+}
+
+body.display-mode::after {
+  content: 'Press Esc to exit';
+  position: fixed;
+  bottom: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.5rem 1rem;
+  border-radius: 9999px;
+  background: rgba(19, 19, 19, 0.85);
+  color: #d0c5af;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  pointer-events: none;
+  z-index: 60;
+  animation: display-hint 4s ease forwards;
+}
+
+@keyframes display-hint {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

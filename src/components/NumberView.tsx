@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { NumberBatchEntry, ActivityEntry, Settings } from '../types';
 import { useSoundEffects } from '../hooks/useSoundEffects';
-import { createActivity } from '../utils';
+import { useTransientFlag } from '../hooks/useTransientFlag';
+import { createActivity, copyToClipboard } from '../utils';
 import { safeParseJSON } from '../state';
 import { STORAGE_KEYS } from '../storageKeys';
 
@@ -13,6 +14,8 @@ interface NumberViewProps {
   onClearBatches: () => void;
   settings: Settings;
 }
+
+const DRAW_DELAY_MS = 800;
 
 export default function NumberView({
   batches,
@@ -25,7 +28,11 @@ export default function NumberView({
   const [maxVal, setMaxVal] = useState(99);
   const [quantity, setQuantity] = useState(6);
   const [latestDraw, setLatestDraw] = useState<number[]>([]);
+  const [drawId, setDrawId] = useState(0);
+  const [savedDrawId, setSavedDrawId] = useState<number | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
+  const drawTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [copied, markCopied] = useTransientFlag();
   const [excludeDrawn, setExcludeDrawn] = useState(false);
   const [drawnNumbers, setDrawnNumbers] = useState<Set<number>>(() => {
     try {
@@ -44,20 +51,56 @@ export default function NumberView({
     }
   }, [drawnNumbers]);
 
+  // Leaving Number mode mid-draw cancels the pending reveal so no ghost activity is logged.
+  useEffect(() => {
+    return () => {
+      if (drawTimerRef.current) {
+        clearTimeout(drawTimerRef.current);
+        drawTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const { playReveal } = useSoundEffects({ soundEnabled: settings.soundEnabled });
 
-  const calculateProbability = useMemo(() => {
-    const n = Math.max(1, maxVal - minVal + 1);
-    const k = Math.min(n, quantity);
-    if (k <= 0 || n < k) return '0.000000%';
-    let combinations = 1;
-    for (let i = 1; i <= k; i++) {
-      combinations *= (n - i + 1) / i;
+  // Odds are computed on the same normalized range and pool the draw actually uses.
+  const odds = useMemo(() => {
+    const lo = Math.min(minVal, maxVal);
+    const hi = Math.max(minVal, maxVal);
+    const rangeSize = hi - lo + 1;
+
+    let excludedInRange = 0;
+    if (excludeDrawn) {
+      drawnNumbers.forEach((num) => {
+        if (num >= lo && num <= hi) excludedInRange++;
+      });
     }
-    const prob = 1 / combinations;
-    if (prob === 1) return '100.000000%';
-    return (prob * 100).toFixed(8) + '%';
-  }, [minVal, maxVal, quantity]);
+    const n = rangeSize - excludedInRange;
+    const k = Math.min(n, quantity);
+    if (n <= 0 || k <= 0) return null;
+
+    // C(n, k) computed on the smaller side for fewer iterations.
+    const r = Math.min(k, n - k);
+    let combinations = 1;
+    for (let i = 1; i <= r; i++) {
+      combinations *= (n - r + i) / i;
+    }
+    const exactSet = 1 / combinations;
+    const perNumber = k / n;
+
+    const formatPct = (p: number, digits: number) => {
+      const pct = p * 100;
+      if (pct > 0 && pct < 1 / 10 ** digits) return `< ${(1 / 10 ** digits).toFixed(digits)}%`;
+      return `${pct.toFixed(digits)}%`;
+    };
+
+    return {
+      exactSet: formatPct(exactSet, 8),
+      perNumber: formatPct(perNumber, 2),
+      n,
+      k,
+    };
+  }, [minVal, maxVal, quantity, excludeDrawn, drawnNumbers]);
 
   const handleDrawNumbers = () => {
     if (isDrawing) return;
@@ -84,8 +127,10 @@ export default function NumberView({
 
     drawn.sort((a, b) => a - b);
 
-    setTimeout(() => {
+    drawTimerRef.current = setTimeout(() => {
+      drawTimerRef.current = null;
       setLatestDraw(drawn);
+      setDrawId((prev) => prev + 1);
       setIsDrawing(false);
       playReveal();
 
@@ -98,31 +143,36 @@ export default function NumberView({
       }
 
       onAddActivity(createActivity('number', `Drew numbers: [${drawn.join(', ')}]`, 'Number Mode'));
-    }, 800);
+    }, DRAW_DELAY_MS);
   };
 
+  const isLatestSaved = drawId > 0 && savedDrawId === drawId;
+
   const handleSaveBatch = () => {
-    const nextBatchNum = batches.length > 0 ? batches[0].batchNumber + 1 : 1;
+    if (isLatestSaved || latestDraw.length === 0) return;
+    // Derived from the highest existing batch number, so it never repeats within the list.
+    const nextBatchNum = batches.reduce((max, b) => Math.max(max, b.batchNumber), 0) + 1;
     const newBatch: NumberBatchEntry = {
       id: 'batch-' + Date.now(),
       batchNumber: nextBatchNum,
       timestamp: Date.now(),
       numbers: latestDraw,
-      min: minVal,
-      max: maxVal,
+      min: Math.min(minVal, maxVal),
+      max: Math.max(minVal, maxVal),
     };
     onAddBatch(newBatch);
+    setSavedDrawId(drawId);
 
     onAddActivity(createActivity('number', `Saved Batch #${nextBatchNum}`, 'Number Mode'));
   };
 
-  const handleCopyAll = () => {
+  const handleCopyAll = async () => {
     const text = latestDraw.join(', ');
-    navigator.clipboard.writeText(text);
-    alert('Numbers copied to clipboard: ' + text);
+    if (await copyToClipboard(text)) markCopied();
   };
 
   const handleClearHistory = () => {
+    if (!confirm('Clear batch history and the drawn-number record? This cannot be undone.')) return;
     onClearBatches();
     setDrawnNumbers(new Set());
     setLatestDraw([]);
@@ -143,8 +193,9 @@ export default function NumberView({
             <div className="space-y-8">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-on-surface-variant/70">Min Value</label>
+                  <label htmlFor="num-min" className="text-xs font-bold uppercase tracking-wider text-on-surface-variant/70">Min Value</label>
                   <input
+                    id="num-min"
                     value={minVal}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -160,8 +211,9 @@ export default function NumberView({
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-on-surface-variant/70">Max Value</label>
+                  <label htmlFor="num-max" className="text-xs font-bold uppercase tracking-wider text-on-surface-variant/70">Max Value</label>
                   <input
+                    id="num-max"
                     value={maxVal}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -180,10 +232,11 @@ export default function NumberView({
 
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
-                  <label className="text-xs font-bold uppercase tracking-wider text-on-surface-variant/70">Quantity</label>
+                  <label htmlFor="num-qty" className="text-xs font-bold uppercase tracking-wider text-on-surface-variant/70">Quantity</label>
                   <span className="text-primary font-bold font-mono">{quantity.toString().padStart(2, '0')}</span>
                 </div>
                 <input
+                  id="num-qty"
                   value={quantity}
                   onChange={(e) => setQuantity(parseInt(e.target.value, 10) || 1)}
                   className="w-full h-1 bg-surface-container-lowest rounded-full appearance-none cursor-pointer accent-primary focus:outline-none"
@@ -194,9 +247,12 @@ export default function NumberView({
               </div>
 
               <div className="flex items-center justify-between">
-                <label className="text-sm font-medium text-on-surface">Exclude Drawn Numbers</label>
+                <span id="num-exclude-label" className="text-sm font-medium text-on-surface">Exclude Drawn Numbers</span>
                 <button
                   type="button"
+                  role="switch"
+                  aria-checked={excludeDrawn}
+                  aria-labelledby="num-exclude-label"
                   onClick={() => setExcludeDrawn(!excludeDrawn)}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
                     excludeDrawn ? 'bg-primary' : 'bg-surface-container-highest'
@@ -216,19 +272,28 @@ export default function NumberView({
                 disabled={isDrawing}
                 className="w-full py-5 bg-gradient-to-br from-primary to-primary-container hover:brightness-110 disabled:opacity-50 text-on-primary font-bold rounded-xl active:scale-95 transition-all shadow-xl shadow-primary/15 flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span className="material-symbols-outlined text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>casino</span>
-                {isDrawing ? 'DISPENSING CHANCE...' : 'Draw Numbers'}
+                <span className="material-symbols-outlined text-lg" style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">casino</span>
+                {isDrawing ? 'DRAWING...' : 'Draw Numbers'}
               </button>
             </div>
           </div>
 
           <div className="bg-surface-container-high p-8 rounded-lg relative overflow-hidden group border border-white/5 shadow-lg">
-            <div className="relative z-10">
-              <p className="text-on-surface-variant/70 text-xs font-bold uppercase tracking-widest mb-1.5">Total Pool Probability</p>
-              <h3 className="text-3xl font-bold font-headline text-primary font-mono">{calculateProbability}</h3>
+            <div className="relative z-10 space-y-4">
+              <div>
+                <p className="text-on-surface-variant/70 text-xs font-bold uppercase tracking-widest mb-1.5">Odds of this exact set</p>
+                <h3 className="text-3xl font-bold font-headline text-primary font-mono">{odds ? odds.exactSet : '—'}</h3>
+              </div>
+              <div>
+                <p className="text-on-surface-variant/70 text-xs font-bold uppercase tracking-widest mb-1">Chance per number</p>
+                <p className="text-lg font-bold font-mono text-on-surface">{odds ? odds.perNumber : '—'}</p>
+              </div>
+              <p className="text-xs text-on-surface-variant/60">
+                {odds ? `Pool of ${odds.n} numbers, drawing ${odds.k}.` : 'No numbers left in the pool to draw.'}
+              </p>
             </div>
             <div className="absolute -right-4 -bottom-4 opacity-10 group-hover:opacity-25 transition-opacity duration-300 pointer-events-none">
-              <span className="material-symbols-outlined text-[120px] text-primary">calculate</span>
+              <span className="material-symbols-outlined text-[120px] text-primary" aria-hidden="true">calculate</span>
             </div>
           </div>
         </div>
@@ -241,7 +306,7 @@ export default function NumberView({
 
               <div className="flex flex-wrap justify-center gap-6 relative z-10 min-h-[100px] items-center">
                 {latestDraw.length === 0 ? (
-                  <div className="text-on-surface-variant/40 text-sm">
+                  <div className="text-on-surface-variant/60 text-sm">
                     Set range and quantity, then draw
                   </div>
                 ) : (
@@ -263,15 +328,17 @@ export default function NumberView({
                 <div className="mt-12 flex justify-center gap-4 relative z-10">
                   <button
                     onClick={handleSaveBatch}
-                    className="px-6 py-3 rounded-full bg-surface-container-highest text-primary text-xs font-bold uppercase tracking-widest hover:bg-surface-variant transition-colors border border-primary/10 cursor-pointer"
+                    disabled={isLatestSaved}
+                    className="px-6 py-3 rounded-full bg-surface-container-highest text-primary text-xs font-bold uppercase tracking-widest hover:bg-surface-variant transition-colors border border-primary/10 disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
                   >
-                    Save to Batch
+                    {isLatestSaved ? 'Saved' : 'Save to Batch'}
                   </button>
                   <button
                     onClick={handleCopyAll}
                     className="px-6 py-3 rounded-full bg-transparent border-2 border-outline-variant/30 text-on-surface-variant text-xs font-bold uppercase tracking-widest hover:border-primary/50 transition-colors cursor-pointer"
+                    aria-live="polite"
                   >
-                    Copy All
+                    {copied ? 'Copied' : 'Copy All'}
                   </button>
                 </div>
               )}
@@ -290,7 +357,7 @@ export default function NumberView({
             </div>
             <div className="space-y-4 max-h-[360px] overflow-y-auto pr-1 custom-scrollbar">
               {batches.length === 0 ? (
-                <div className="p-8 text-center text-on-surface-variant/40 bg-surface-container rounded-lg border border-dashed border-outline-variant/15">
+                <div className="p-8 text-center text-on-surface-variant/60 bg-surface-container rounded-lg border border-dashed border-outline-variant/15">
                   No batches saved yet.
                 </div>
               ) : (
@@ -317,9 +384,6 @@ export default function NumberView({
                         ))}
                       </div>
                     </div>
-                    <span className="material-symbols-outlined text-on-surface-variant/40 group-hover:text-primary transition-colors cursor-pointer">
-                      chevron_right
-                    </span>
                   </div>
                 ))
               )}

@@ -25,8 +25,9 @@ export function shuffle<T>(items: T[]): T[] {
 
 /**
  * Splits names into groups.
- * - `count`: exactly K balanced groups (sizes differ by at most one).
- * - `size`: groups of up to N members, with the remainder in the final group.
+ * - `count`: exactly K groups, dealt round-robin (sizes differ by at most one).
+ * - `size`: ceil(n / N) groups with sizes balanced to differ by at most one, so no group
+ *   exceeds N and nobody is stranded alone in a remainder group.
  */
 export function buildGroups(
   names: string[],
@@ -45,10 +46,20 @@ export function buildGroups(
     members: [],
   }));
 
-  names.forEach((name, index) => {
-    const target = strategy === 'count' ? index % groupCount : Math.floor(index / amount);
-    groups[target].members.push(name);
-  });
+  if (strategy === 'size') {
+    const base = Math.floor(names.length / groupCount);
+    const extra = names.length % groupCount;
+    let cursor = 0;
+    groups.forEach((group, index) => {
+      const size = base + (index < extra ? 1 : 0);
+      group.members = names.slice(cursor, cursor + size);
+      cursor += size;
+    });
+  } else {
+    names.forEach((name, index) => {
+      groups[index % groupCount].members.push(name);
+    });
+  }
 
   return groups.filter((group) => group.members.length > 0);
 }

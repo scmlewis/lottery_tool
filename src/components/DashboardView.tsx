@@ -29,13 +29,13 @@ export default function DashboardView({
         <div className="relative z-10 w-full md:w-2/3 space-y-6">
           <div className="space-y-2">
             <span className="text-primary font-label text-xs uppercase tracking-[0.2em] font-extrabold bg-primary/10 px-3 py-1 rounded-full border border-primary/20">
-              Fair • Private • Instant
+              Private • Instant • No sign-up
             </span>
             <h2 className="text-4xl md:text-5xl lg:text-6xl font-headline font-extrabold tracking-tight text-on-surface leading-none mt-2">
               Lucky Draw
             </h2>
             <p className="text-on-surface-variant text-base md:text-lg max-w-md leading-relaxed">
-              Pick winners from a spinning wheel, draw random numbers, or split people into balanced groups. Everything runs in your browser — no sign-up, no tracking.
+              Pick winners from a spinning wheel, draw random numbers, or split people into groups. Everything runs in your browser — no account needed.
             </p>
           </div>
           <button
@@ -50,21 +50,30 @@ export default function DashboardView({
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {[
-          { mode: 'wheel' as const, icon: 'casino', title: 'Wheel', desc: 'Visual randomization with tactile feedback and customizable slots.', action: 'Launch' },
-          { mode: 'number' as const, icon: 'filter_7', title: 'Number', desc: 'Algorithmic generation with complex exclusion and weighting rules.', action: 'Configure' },
-          { mode: 'group' as const, icon: 'group', title: 'Group', desc: 'Distribute lists into perfectly balanced clusters for team draws.', action: 'Initialize' },
+          { mode: 'wheel' as const, icon: 'casino', title: 'Wheel', desc: 'Spin a wheel of names to pick a winner.', action: 'Open' },
+          { mode: 'number' as const, icon: 'filter_7', title: 'Number', desc: 'Draw random numbers from a range, optionally skipping past draws.', action: 'Open' },
+          { mode: 'group' as const, icon: 'group', title: 'Group', desc: 'Split a list of names into balanced groups by count or size.', action: 'Open' },
         ].map((item) => (
           <div
             key={item.mode}
+            role="button"
+            tabIndex={0}
             onClick={() => onNavigate(item.mode)}
-            className="group relative bg-surface-container hover:bg-surface-container-high rounded-lg p-8 h-80 flex flex-col justify-between overflow-hidden cursor-pointer border border-transparent hover:border-primary/20 transition-all duration-300 shadow-lg"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onNavigate(item.mode);
+              }
+            }}
+            aria-label={`${item.title} mode: ${item.desc}`}
+            className="group relative bg-surface-container hover:bg-surface-container-high focus-visible:ring-2 focus-visible:ring-primary/60 outline-none rounded-lg p-8 h-80 flex flex-col justify-between overflow-hidden cursor-pointer border border-transparent hover:border-primary/20 transition-all duration-300 shadow-lg"
           >
             <div className="absolute -right-8 -top-8 opacity-5 group-hover:opacity-10 transition-opacity duration-300">
-              <span className="material-symbols-outlined text-[12rem] text-primary">{item.icon}</span>
+              <span className="material-symbols-outlined text-[12rem] text-primary" aria-hidden="true">{item.icon}</span>
             </div>
             <div className="z-10">
               <div className="w-12 h-12 rounded-full bg-surface-container-high group-hover:bg-primary/10 flex items-center justify-center mb-6 transition-colors duration-300">
-                <span className="material-symbols-outlined text-primary text-2xl">{item.icon}</span>
+                <span className="material-symbols-outlined text-primary text-2xl" aria-hidden="true">{item.icon}</span>
               </div>
               <h3 className="text-2xl font-bold font-headline mb-2 text-on-surface group-hover:text-primary transition-colors">
                 {item.title}
@@ -73,7 +82,7 @@ export default function DashboardView({
             </div>
             <div className="z-10 flex items-center gap-2 text-primary font-bold text-sm tracking-widest uppercase mt-4">
               {item.action}{' '}
-              <span className="material-symbols-outlined text-xs group-hover:translate-x-1 transition-transform">
+              <span className="material-symbols-outlined text-xs group-hover:translate-x-1 transition-transform" aria-hidden="true">
                 arrow_forward
               </span>
             </div>
@@ -121,9 +130,6 @@ export default function DashboardView({
                       </p>
                     </div>
                   </div>
-                  <span className="text-primary font-bold font-mono tracking-wider text-sm bg-primary/5 px-2.5 py-1 rounded border border-primary/10">
-                    {act.code}
-                  </span>
                 </div>
               ))
             )}

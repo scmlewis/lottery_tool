@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Settings } from '../types';
 
@@ -18,6 +19,15 @@ export default function SettingsDrawer({
   onResetPresets,
   onClearHistory,
 }: SettingsDrawerProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   const handleToggle = (key: 'removeWinnerAfterDraw' | 'soundEnabled' | 'confettiEnabled') => {
     onSettingsChange({
       ...settings,
@@ -45,6 +55,9 @@ export default function SettingsDrawer({
             onClick={onClose}
           />
           <motion.aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Settings"
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
@@ -65,9 +78,12 @@ export default function SettingsDrawer({
               <section className="space-y-4">
                 <h3 className="text-xs font-bold uppercase tracking-widest text-primary">Wheel</h3>
                 <div className="flex items-center justify-between">
-                  <label className="text-sm font-medium text-on-surface">Remove winner after draw</label>
+                  <label id="sw-remove" className="text-sm font-medium text-on-surface">Remove winner after draw</label>
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={settings.removeWinnerAfterDraw}
+                    aria-labelledby="sw-remove"
                     onClick={() => handleToggle('removeWinnerAfterDraw')}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
                       settings.removeWinnerAfterDraw ? 'bg-primary' : 'bg-surface-container-highest'
@@ -87,9 +103,12 @@ export default function SettingsDrawer({
                 <h3 className="text-xs font-bold uppercase tracking-widest text-primary">Display</h3>
                 
                 <div className="flex items-center justify-between">
-                  <label className="text-sm font-medium text-on-surface">Sound Effects</label>
+                  <label id="sw-sound" className="text-sm font-medium text-on-surface">Sound Effects</label>
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={settings.soundEnabled}
+                    aria-labelledby="sw-sound"
                     onClick={() => handleToggle('soundEnabled')}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
                       settings.soundEnabled ? 'bg-primary' : 'bg-surface-container-highest'
@@ -104,9 +123,12 @@ export default function SettingsDrawer({
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <label className="text-sm font-medium text-on-surface">Confetti</label>
+                  <label id="sw-confetti" className="text-sm font-medium text-on-surface">Confetti</label>
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={settings.confettiEnabled}
+                    aria-labelledby="sw-confetti"
                     onClick={() => handleToggle('confettiEnabled')}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
                       settings.confettiEnabled ? 'bg-primary' : 'bg-surface-container-highest'
@@ -134,7 +156,7 @@ export default function SettingsDrawer({
                     onChange={(e) => handleNumberChange('autoAdvanceSeconds', parseInt(e.target.value, 10))}
                     className="w-full h-1 bg-surface-container-lowest rounded-full appearance-none cursor-pointer accent-primary focus:outline-none"
                   />
-                  <p className="text-xs text-on-surface-variant/60">Seconds between draws (0 = off)</p>
+                  <p className="text-xs text-on-surface-variant/60">Seconds before the winner panel closes on its own (0 = off)</p>
                 </div>
               </section>
 

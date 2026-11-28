@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { GroupAssignment, ActivityEntry } from '../types';
-import { createActivity } from '../utils';
+import { createActivity, copyToClipboard } from '../utils';
 import { buildGroups, parseNames, shuffle, toAssignments } from '../grouping';
 import { usePersistedState } from '../hooks/usePersistedState';
+import { useTransientFlag } from '../hooks/useTransientFlag';
 import { STORAGE_KEYS } from '../storageKeys';
 
 const ACCENT_COLORS = [
@@ -31,6 +32,7 @@ export default function GroupView({ onAddActivity }: GroupViewProps) {
   const [strategy, setStrategy] = useState<'count' | 'size'>('count');
   const [strategyVal, setStrategyVal] = useState(4);
   const [groups, setGroups] = usePersistedState<GroupAssignment[]>(STORAGE_KEYS.groups, []);
+  const [copied, markCopied] = useTransientFlag();
 
   const handleOrganize = () => {
     const names = parseNames(registryText);
@@ -48,13 +50,12 @@ export default function GroupView({ onAddActivity }: GroupViewProps) {
     onAddActivity(createActivity('group', `Organized ${newGroups.length} groups`, 'Group Mode'));
   };
 
-  const handleCopyLists = () => {
+  const handleCopyLists = async () => {
     if (groups.length === 0) return;
     const text = groups
       .map((g) => `${g.name} (${g.members.length} members):\n` + g.members.map((m) => ` - ${m}`).join('\n'))
       .join('\n\n');
-    navigator.clipboard.writeText(text);
-    alert('Group lists copied to clipboard!');
+    if (await copyToClipboard(text)) markCopied();
   };
 
   const handleExportCSV = () => {
@@ -93,7 +94,7 @@ export default function GroupView({ onAddActivity }: GroupViewProps) {
       <div className="mb-12">
         <h2 className="text-4xl md:text-5xl font-extrabold tracking-tight text-primary mb-2 font-headline">Group Mode</h2>
         <p className="text-on-surface-variant max-w-md text-sm md:text-base leading-relaxed">
-          Orchestrate your assembly with tactical precision. Define your members and let the atelier weave the perfect synergy.
+          Add members, choose how to split them, then organize.
         </p>
       </div>
 
@@ -104,7 +105,7 @@ export default function GroupView({ onAddActivity }: GroupViewProps) {
             <textarea
               value={registryText}
               onChange={(e) => setRegistryText(e.target.value)}
-              className="w-full bg-surface-container-lowest border border-outline-variant/10 rounded-md p-4 text-on-surface focus:ring-1 focus:ring-primary/40 focus:border-primary/40 min-h-[170px] placeholder:text-on-surface-variant/40 resize-none outline-none text-sm transition-all custom-scrollbar"
+              className="w-full bg-surface-container-lowest border border-outline-variant/10 rounded-md p-4 text-on-surface focus:ring-1 focus:ring-primary/40 focus:border-primary/40 min-h-[170px] placeholder:text-on-surface-variant/60 resize-none outline-none text-sm transition-all custom-scrollbar"
               placeholder="Enter names separated by commas or lines..."
             ></textarea>
 
@@ -113,10 +114,10 @@ export default function GroupView({ onAddActivity }: GroupViewProps) {
               <textarea
                 value={groupNamesText}
                 onChange={(e) => setGroupNamesText(e.target.value)}
-                className="w-full bg-surface-container-lowest border border-outline-variant/10 rounded-md p-4 text-on-surface focus:ring-1 focus:ring-primary/40 focus:border-primary/40 min-h-[100px] placeholder:text-on-surface-variant/40 resize-none outline-none text-sm transition-all custom-scrollbar"
+                className="w-full bg-surface-container-lowest border border-outline-variant/10 rounded-md p-4 text-on-surface focus:ring-1 focus:ring-primary/40 focus:border-primary/40 min-h-[100px] placeholder:text-on-surface-variant/60 resize-none outline-none text-sm transition-all custom-scrollbar"
                 placeholder="Team Alpha&#10;Team Beta&#10;Team Gamma&#10;... (one per line, or leave empty for auto-naming)"
               ></textarea>
-              <p className="text-xs text-on-surface-variant/50 mt-2">Leave empty to auto-assign names (Group 1, 2, 3...)</p>
+              <p className="text-xs text-on-surface-variant/60 mt-2">Leave empty to auto-assign names (Group 1, 2, 3...)</p>
             </div>
 
             <div className="mt-8 space-y-6">
@@ -168,7 +169,7 @@ export default function GroupView({ onAddActivity }: GroupViewProps) {
                 className="w-full py-4 rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary font-bold text-lg hover:brightness-105 active:scale-95 transition-all shadow-xl shadow-primary/15 mt-4 flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span className="material-symbols-outlined text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>group_work</span>
-                Organize Assembly
+                Organize
               </button>
             </div>
           </div>
@@ -177,9 +178,9 @@ export default function GroupView({ onAddActivity }: GroupViewProps) {
         <section className="lg:col-span-7 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {groups.length === 0 ? (
-              <div className="col-span-full p-12 text-center text-on-surface-variant/40 bg-surface-container-low rounded-lg border border-dashed border-outline-variant/15">
-                <span className="material-symbols-outlined text-4xl mb-4 block">group_work</span>
-                Add members and click Organize Assembly to create groups
+              <div className="col-span-full p-12 text-center text-on-surface-variant/60 bg-surface-container-low rounded-lg border border-dashed border-outline-variant/15">
+                <span className="material-symbols-outlined text-4xl mb-4 block" aria-hidden="true">group_work</span>
+                Add members and click Organize to create groups
               </div>
             ) : (
               groups.map((group) => (
@@ -192,7 +193,7 @@ export default function GroupView({ onAddActivity }: GroupViewProps) {
                       {group.name}
                     </h3>
                     <span className="text-[10px] shrink-0 px-2.5 py-1 rounded-full bg-surface-container-highest text-primary font-bold border border-primary/20 tracking-wider">
-                      {group.members.length} MEMBERS
+                      {group.members.length} {group.members.length === 1 ? 'MEMBER' : 'MEMBERS'}
                     </span>
                   </div>
                   <ul className="space-y-4">
@@ -214,9 +215,10 @@ export default function GroupView({ onAddActivity }: GroupViewProps) {
             <button
               onClick={handleCopyLists}
               disabled={groups.length === 0}
+              aria-live="polite"
               className="px-6 py-2.5 rounded-full border border-outline-variant/30 text-sm font-bold hover:bg-surface-container hover:text-on-surface disabled:opacity-40 transition-colors cursor-pointer select-none"
             >
-              Copy Lists
+              {copied ? 'Copied' : 'Copy Lists'}
             </button>
             <button
               onClick={handleExportCSV}

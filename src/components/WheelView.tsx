@@ -1,32 +1,41 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Contestant, WinnerHistoryEntry, ActivityEntry, Settings } from '../types';
 import { useSoundEffects } from '../hooks/useSoundEffects';
 import { useConfetti } from '../hooks/useConfetti';
 import { createActivity } from '../utils';
+import { parseNames } from '../grouping';
 import { STORAGE_KEYS } from '../storageKeys';
 
 interface WheelViewProps {
   contestants: Contestant[];
   onAddContestant: (name: string) => void;
+  onAddContestants: (names: string[]) => void;
   onDeleteContestant: (id: string) => void;
+  onClearContestants: () => void;
   winnerHistory: WinnerHistoryEntry[];
   onAddWinner: (name: string) => void;
   onAddActivity: (activity: ActivityEntry) => void;
   settings: Settings;
 }
 
+const SPIN_DURATION_MS = 4000;
+
 export default function WheelView({
   contestants,
   onAddContestant,
+  onAddContestants,
   onDeleteContestant,
+  onClearContestants,
   winnerHistory,
   onAddWinner,
   onAddActivity,
   settings,
 }: WheelViewProps) {
   const [newItemName, setNewItemName] = useState('');
+  const [bulkText, setBulkText] = useState('');
   const [isSpinning, setIsSpinning] = useState(false);
+  const spinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [rotation, setRotation] = useState(0);
   const [selectedWinner, setSelectedWinner] = useState<string | null>(null);
   const [autoAdvanceRemaining, setAutoAdvanceRemaining] = useState<number | null>(null);
@@ -54,6 +63,20 @@ export default function WheelView({
       // ignore quota and storage availability errors
     }
   }, [totalSpinsCount]);
+
+  // Leaving the Wheel view mid-spin cancels the pending result. Without this, the
+  // 4s timer would still write a winner, activity and confetti onto another screen.
+  useEffect(() => {
+    return () => {
+      if (spinTimerRef.current) {
+        clearTimeout(spinTimerRef.current);
+        spinTimerRef.current = null;
+      }
+      stopSpinTick();
+    };
+    // stopSpinTick is stable for the hook's lifetime; this cleanup must run only on unmount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!selectedWinner || settings.autoAdvanceSeconds <= 0) {
@@ -86,6 +109,22 @@ export default function WheelView({
     setNewItemName('');
   };
 
+  const bulkCount = parseNames(bulkText).length;
+
+  const handleBulkAdd = () => {
+    const names = parseNames(bulkText);
+    if (names.length === 0) return;
+    onAddContestants(names);
+    setBulkText('');
+  };
+
+  const handleClearAll = () => {
+    if (contestants.length === 0) return;
+    if (confirm(`Remove all ${contestants.length} contestants from the wheel?`)) {
+      onClearContestants();
+    }
+  };
+
   const handleSpin = () => {
     if (isSpinning || contestants.length === 0) return;
 
@@ -103,7 +142,8 @@ export default function WheelView({
     startSpinTick();
     setRotation(newRotationValue);
 
-    setTimeout(() => {
+    spinTimerRef.current = setTimeout(() => {
+      spinTimerRef.current = null;
       setIsSpinning(false);
       stopSpinTick();
       setSelectedWinner(winnerName);
@@ -120,8 +160,9 @@ export default function WheelView({
       }
 
       onAddActivity(createActivity('wheel', `Spun "${winnerName}"`, 'Wheel Mode'));
-    }, 4000);
+    }, SPIN_DURATION_MS);
   };
+
 
   const getWedgeColor = (index: number) => {
     const isEven = index % 2 === 0;
@@ -139,17 +180,28 @@ export default function WheelView({
       <section className="lg:col-span-4 space-y-8">
         <div className="space-y-2">
           <h2 className="text-3xl font-extrabold tracking-tight text-primary font-headline">Wheel Config</h2>
-          <p className="text-on-surface-variant text-sm">Curate your pool of destiny.</p>
+          <p className="text-on-surface-variant text-sm">Add names to the wheel.</p>
         </div>
 
         <div className="bg-surface-container rounded-lg p-6 space-y-6 shadow-xl border border-white/5">
           <div className="space-y-4">
-            <label className="block text-xs font-bold uppercase tracking-widest text-primary">
-              Active Contestants ({contestants.length})
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-xs font-bold uppercase tracking-widest text-primary">
+                Active Contestants ({contestants.length})
+              </label>
+              {contestants.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearAll}
+                  className="text-[11px] font-bold uppercase tracking-widest text-error/80 hover:text-error px-2 py-1 rounded cursor-pointer"
+                >
+                  Clear all
+                </button>
+              )}
+            </div>
             <div className="space-y-2.5 max-h-[280px] overflow-y-auto pr-1 custom-scrollbar">
               {contestants.length === 0 ? (
-                <div className="text-sm text-on-surface-variant/40 py-4 text-center border border-dashed border-outline-variant/20 rounded-md">
+                <div className="text-sm text-on-surface-variant/60 py-4 text-center border border-dashed border-outline-variant/20 rounded-md">
                   No active contestants. Add one below.
                 </div>
               ) : (
@@ -163,8 +215,9 @@ export default function WheelView({
                       onClick={() => onDeleteContestant(item.id)}
                       className="text-error opacity-70 hover:opacity-100 group-hover:opacity-100 transition-opacity cursor-pointer p-1 rounded hover:bg-error/10"
                       title="Remove"
+                      aria-label={`Remove ${item.name}`}
                     >
-                      <span className="material-symbols-outlined text-sm">delete</span>
+                      <span className="material-symbols-outlined text-sm" aria-hidden="true">delete</span>
                     </button>
                   </div>
                 ))
@@ -177,25 +230,53 @@ export default function WheelView({
               <input
                 value={newItemName}
                 onChange={(e) => setNewItemName(e.target.value)}
-                className="w-full bg-surface-container-lowest border border-outline-variant/10 rounded-md py-4 pl-5 pr-14 text-on-surface placeholder:text-on-surface-variant/35 focus:ring-1 focus:ring-primary/40 focus:border-primary/40 outline-none text-sm transition-all"
-                placeholder="Add custom item..."
+                className="w-full bg-surface-container-lowest border border-outline-variant/10 rounded-md py-4 pl-5 pr-14 text-on-surface placeholder:text-on-surface-variant/60 focus:ring-1 focus:ring-primary/40 focus:border-primary/40 outline-none text-sm transition-all"
+                placeholder="Add a name..."
+                aria-label="Add a name"
                 type="text"
               />
               <button
                 type="submit"
+                aria-label="Add name"
                 className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-gradient-to-br from-primary to-primary-container text-on-primary flex items-center justify-center shadow-lg active:scale-90 transition-transform cursor-pointer"
               >
-                <span className="material-symbols-outlined font-bold text-lg">add</span>
+                <span className="material-symbols-outlined font-bold text-lg" aria-hidden="true">add</span>
               </button>
             </div>
           </form>
+
+          <div className="space-y-3">
+            <label htmlFor="wheel-bulk" className="block text-xs font-bold uppercase tracking-widest text-on-surface-variant/70">
+              Paste many
+            </label>
+            <textarea
+              id="wheel-bulk"
+              value={bulkText}
+              onChange={(e) => setBulkText(e.target.value)}
+              className="w-full bg-surface-container-lowest border border-outline-variant/10 rounded-md p-4 text-on-surface placeholder:text-on-surface-variant/60 focus:ring-1 focus:ring-primary/40 focus:border-primary/40 min-h-[96px] resize-none outline-none text-sm transition-all custom-scrollbar"
+              placeholder="One name per line, or separated by commas..."
+            ></textarea>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs text-on-surface-variant/60">
+                {bulkCount} {bulkCount === 1 ? 'name' : 'names'} ready
+              </span>
+              <button
+                type="button"
+                onClick={handleBulkAdd}
+                disabled={bulkCount === 0}
+                className="px-5 py-2 rounded-full bg-surface-container-highest text-primary text-xs font-bold uppercase tracking-widest border border-primary/10 hover:bg-surface-variant transition-colors disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+              >
+                Add all
+              </button>
+            </div>
+          </div>
         </div>
 
         <div className="bg-surface-container-low rounded-lg p-6 space-y-4 border border-white/5 shadow-lg">
           <h3 className="text-xs font-bold uppercase tracking-widest text-primary">Winner History</h3>
           <div className="space-y-4 max-h-[200px] overflow-y-auto pr-1 custom-scrollbar">
             {winnerHistory.length === 0 ? (
-              <div className="text-xs text-on-surface-variant/40 py-2">No spins recorded in this session.</div>
+              <div className="text-xs text-on-surface-variant/60 py-2">No spins yet.</div>
             ) : (
               winnerHistory.map((h, i) => {
                 const diffMs = Date.now() - h.timestamp;
@@ -214,7 +295,7 @@ export default function WheelView({
                     ></div>
                     <div className="flex-1">
                       <p className="text-sm font-semibold text-on-surface">{h.name}</p>
-                      <p className="text-[10px] text-on-surface-variant/50">{timeStr}</p>
+                      <p className="text-[10px] text-on-surface-variant/60">{timeStr}</p>
                     </div>
                   </div>
                 );
@@ -224,7 +305,7 @@ export default function WheelView({
         </div>
       </section>
 
-      <section className="lg:col-span-8 flex flex-col items-center justify-center min-h-[600px] relative">
+      <section className="lg:col-span-8 order-first lg:order-none flex flex-col items-center justify-center min-h-[600px] relative">
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className="w-96 h-96 bg-primary/5 rounded-full blur-[140px]"></div>
         </div>
@@ -240,9 +321,9 @@ export default function WheelView({
               <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto mb-4">
                 <span className="material-symbols-outlined text-2xl" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
               </div>
-              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-secondary">The Gilded Selection</span>
+              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-secondary">Winner</span>
               <h3 className="text-3xl font-black text-primary font-headline mt-1 tracking-tight">{selectedWinner}</h3>
-              <p className="text-on-surface-variant text-xs mt-3 leading-relaxed">The wheel of destiny has settled.</p>
+              <p className="text-on-surface-variant text-xs mt-3 leading-relaxed">The wheel has stopped.</p>
               {autoAdvanceRemaining !== null && autoAdvanceRemaining > 0 && (
                 <p className="text-primary/70 text-[10px] mt-2 font-bold uppercase tracking-[0.2em]">
                   Auto-closing in {autoAdvanceRemaining}s
@@ -264,14 +345,11 @@ export default function WheelView({
         <div className="w-full mb-10 flex justify-between items-end">
           <div className="space-y-1">
             <span className="text-secondary font-bold text-xs uppercase tracking-widest block">Live Session</span>
-            <h3 className="text-4xl font-extrabold tracking-tighter text-on-surface font-headline">Midnight Spin</h3>
+            <h3 className="text-4xl font-extrabold tracking-tighter text-on-surface font-headline">Spin the Wheel</h3>
           </div>
           <div className="flex gap-2">
             <div className="px-4 py-2 rounded-full bg-surface-container-highest/80 text-[10px] font-bold uppercase tracking-widest border border-outline-variant/10 text-on-surface">
               {contestants.length} Entries
-            </div>
-            <div className="px-4 py-2 rounded-full bg-surface-container-highest/80 text-[10px] font-bold uppercase tracking-widest border border-outline-variant/10 text-primary">
-              High Stakes
             </div>
           </div>
         </div>
@@ -359,7 +437,7 @@ export default function WheelView({
               className={`px-10 py-4 rounded-xl text-on-primary font-bold text-base shadow-[0_15px_30px_rgba(0,0,0,0.5)] hover:scale-105 active:scale-95 transition-all flex items-center gap-2.5 cursor-pointer select-none bg-gradient-to-br from-primary to-primary-container disabled:opacity-40 disabled:pointer-events-none`}
             >
               <span className={`material-symbols-outlined text-lg ${isSpinning ? 'animate-spin' : ''}`}>autorenew</span>
-              {isSpinning ? 'ALIGNING DESTINY...' : 'SPIN WHEEL'}
+              {isSpinning ? 'SPINNING...' : 'SPIN WHEEL'}
             </button>
           </div>
         </div>

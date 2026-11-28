@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { state } from '../state';
 
 export function useDisplayMode() {
+  const [isDisplayMode, setIsDisplayMode] = useState(false);
+
   const enterDisplayMode = useCallback(() => {
     state.displayMode = true;
+    setIsDisplayMode(true);
     document.body.classList.add('display-mode');
 
     if (document.documentElement.requestFullscreen) {
@@ -18,6 +21,7 @@ export function useDisplayMode() {
 
   const exitDisplayMode = useCallback(() => {
     state.displayMode = false;
+    setIsDisplayMode(false);
     document.body.classList.remove('display-mode');
     showCursor();
 
@@ -73,5 +77,5 @@ export function useDisplayMode() {
     };
   }, []);
 
-  return { enterDisplayMode, exitDisplayMode, toggleDisplayMode };
+  return { enterDisplayMode, exitDisplayMode, toggleDisplayMode, isDisplayMode };
 }
