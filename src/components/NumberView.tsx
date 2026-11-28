@@ -1,25 +1,50 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { NumberBatchEntry, ActivityEntry } from '../types';
+import { NumberBatchEntry, ActivityEntry, Settings } from '../types';
 import { useSoundEffects } from '../hooks/useSoundEffects';
 import { createActivity } from '../utils';
+import { safeParseJSON } from '../state';
+import { STORAGE_KEYS } from '../storageKeys';
 
 interface NumberViewProps {
   batches: NumberBatchEntry[];
   onAddBatch: (batch: NumberBatchEntry) => void;
   onAddActivity: (activity: ActivityEntry) => void;
+  onClearBatches: () => void;
+  settings: Settings;
 }
 
-export default function NumberView({ batches, onAddBatch, onAddActivity }: NumberViewProps) {
+export default function NumberView({
+  batches,
+  onAddBatch,
+  onAddActivity,
+  onClearBatches,
+  settings,
+}: NumberViewProps) {
   const [minVal, setMinVal] = useState(1);
   const [maxVal, setMaxVal] = useState(99);
   const [quantity, setQuantity] = useState(6);
   const [latestDraw, setLatestDraw] = useState<number[]>([]);
   const [isDrawing, setIsDrawing] = useState(false);
   const [excludeDrawn, setExcludeDrawn] = useState(false);
-  const [drawnNumbers, setDrawnNumbers] = useState<Set<number>>(new Set());
+  const [drawnNumbers, setDrawnNumbers] = useState<Set<number>>(() => {
+    try {
+      const saved = safeParseJSON<number[]>(localStorage.getItem(STORAGE_KEYS.drawnNumbers), []);
+      return new Set(saved);
+    } catch {
+      return new Set();
+    }
+  });
 
-  const { playReveal } = useSoundEffects();
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.drawnNumbers, JSON.stringify([...drawnNumbers]));
+    } catch {
+      // ignore quota and storage availability errors
+    }
+  }, [drawnNumbers]);
+
+  const { playReveal } = useSoundEffects({ soundEnabled: settings.soundEnabled });
 
   const calculateProbability = useMemo(() => {
     const n = Math.max(1, maxVal - minVal + 1);
@@ -77,7 +102,7 @@ export default function NumberView({ batches, onAddBatch, onAddActivity }: Numbe
   };
 
   const handleSaveBatch = () => {
-    const nextBatchNum = batches.length > 0 ? batches[0].batchNumber + 1 : 403;
+    const nextBatchNum = batches.length > 0 ? batches[0].batchNumber + 1 : 1;
     const newBatch: NumberBatchEntry = {
       id: 'batch-' + Date.now(),
       batchNumber: nextBatchNum,
@@ -98,6 +123,7 @@ export default function NumberView({ batches, onAddBatch, onAddActivity }: Numbe
   };
 
   const handleClearHistory = () => {
+    onClearBatches();
     setDrawnNumbers(new Set());
     setLatestDraw([]);
   };

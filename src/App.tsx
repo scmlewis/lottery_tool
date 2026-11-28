@@ -1,40 +1,33 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { AppMode, Contestant, WinnerHistoryEntry, NumberBatchEntry, ActivityEntry, Settings } from './types';
 import { useDisplayMode } from './hooks/useDisplayMode';
-import { safeParseJSON, loadSettings, saveSettings } from './state';
+import { usePersistedState } from './hooks/usePersistedState';
+import { loadSettings, saveSettings, defaultSettings } from './state';
+import { STORAGE_KEYS } from './storageKeys';
 import DashboardView from './components/DashboardView';
 import WheelView from './components/WheelView';
 import NumberView from './components/NumberView';
 import GroupView from './components/GroupView';
 import SettingsDrawer from './components/SettingsDrawer';
 
-const STORAGE_KEY_WINNER_HISTORY = 'lucky_draw_winner_history';
-
 export default function App() {
   const [mode, setMode] = useState<AppMode>('dashboard');
   const [showSettings, setShowSettings] = useState(false);
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
-  const [contestants, setContestants] = useState<Contestant[]>([]);
-  const [winnerHistory, setWinnerHistory] = useState<WinnerHistoryEntry[]>(() => {
-    return safeParseJSON(localStorage.getItem(STORAGE_KEY_WINNER_HISTORY), []);
-  });
-  const [numberBatches, setNumberBatches] = useState<NumberBatchEntry[]>([]);
-  const [activities, setActivities] = useState<ActivityEntry[]>([]);
-  const [lastWinnerName, setLastWinnerName] = useState(() => {
-    const history = safeParseJSON<WinnerHistoryEntry[]>(localStorage.getItem(STORAGE_KEY_WINNER_HISTORY), []);
-    return history.length > 0 ? history[0].name : '';
-  });
-  const [lastWinnerTimestamp, setLastWinnerTimestamp] = useState(() => {
-    const history = safeParseJSON<WinnerHistoryEntry[]>(localStorage.getItem(STORAGE_KEY_WINNER_HISTORY), []);
-    return history.length > 0 ? history[0].timestamp : null;
-  });
+  const [contestants, setContestants] = usePersistedState<Contestant[]>(STORAGE_KEYS.contestants, []);
+  const [winnerHistory, setWinnerHistory] = usePersistedState<WinnerHistoryEntry[]>(
+    STORAGE_KEYS.winnerHistory,
+    []
+  );
+  const [numberBatches, setNumberBatches] = usePersistedState<NumberBatchEntry[]>(
+    STORAGE_KEYS.numberBatches,
+    []
+  );
+  const [activities, setActivities] = usePersistedState<ActivityEntry[]>(STORAGE_KEYS.activities, []);
+  const lastWinner = winnerHistory[0];
 
   const { toggleDisplayMode } = useDisplayMode();
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_WINNER_HISTORY, JSON.stringify(winnerHistory));
-  }, [winnerHistory]);
 
   const handleSettingsChange = (newSettings: Settings) => {
     setSettings(newSettings);
@@ -60,8 +53,6 @@ export default function App() {
       timestamp: Date.now(),
     };
     setWinnerHistory((prev) => [newEntry, ...prev]);
-    setLastWinnerName(name);
-    setLastWinnerTimestamp(newEntry.timestamp);
   };
 
   const handleAddBatch = (batch: NumberBatchEntry) => {
@@ -84,10 +75,20 @@ export default function App() {
       setWinnerHistory([]);
       setNumberBatches([]);
       setActivities([]);
-      setLastWinnerName('');
-      setLastWinnerTimestamp(null);
+      setSettings(defaultSettings);
+      saveSettings(defaultSettings);
       setMode('dashboard');
       setShowSettings(false);
+
+      // State owned by child views lives in localStorage; clearing it here means
+      // the views start fresh the next time they mount.
+      [STORAGE_KEYS.drawnNumbers, STORAGE_KEYS.groups, STORAGE_KEYS.totalSpins].forEach((key) => {
+        try {
+          localStorage.removeItem(key);
+        } catch {
+          // ignore storage availability errors
+        }
+      });
     }
   };
 
@@ -96,8 +97,6 @@ export default function App() {
       setWinnerHistory([]);
       setNumberBatches([]);
       setActivities([]);
-      setLastWinnerName('');
-      setLastWinnerTimestamp(null);
       setShowSettings(false);
     }
   };
@@ -143,8 +142,8 @@ export default function App() {
               key="dashboard"
               onNavigate={(dest) => setMode(dest)}
               activities={activities}
-              lastWinnerName={lastWinnerName}
-              lastWinnerTimestamp={lastWinnerTimestamp}
+              lastWinnerName={lastWinner?.name}
+              lastWinnerTimestamp={lastWinner?.timestamp ?? null}
               onClearActivities={handleClearActivities}
             />
           )}
@@ -166,6 +165,8 @@ export default function App() {
               batches={numberBatches}
               onAddBatch={handleAddBatch}
               onAddActivity={handleAddActivity}
+              onClearBatches={() => setNumberBatches([])}
+              settings={settings}
             />
           )}
           {mode === 'group' && (

@@ -3,7 +3,6 @@ export type AppMode = 'dashboard' | 'wheel' | 'number' | 'group';
 export interface Contestant {
   id: string;
   name: string;
-  avatarUrl?: string;
 }
 
 export interface GroupAssignment {
@@ -39,12 +38,6 @@ export interface ActivityEntry {
   timestamp: number;
 }
 
-export interface DisplaySettings {
-  soundEnabled: boolean;
-  confettiEnabled: boolean;
-  autoAdvanceSeconds: number;
-}
-
 export interface Settings {
   removeWinnerAfterDraw: boolean;
   soundEnabled: boolean;
@@ -54,14 +47,4 @@ export interface Settings {
 
 export interface AppState {
   displayMode: boolean;
-  displaySettings: DisplaySettings;
-  isSpinning: boolean;
-  wheelRotation: number;
-  animationFrameId: number | null;
-  rollAnimFrameId: number | null;
-  drawnNumbers: Set<number>;
-  batchHistory: number[][];
-  autoAdvanceRemaining: number | null;
-  currentListName: string | null;
-  currentItems: string[];
 }

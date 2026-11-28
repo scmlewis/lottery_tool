@@ -1,12 +1,7 @@
-import { AppState, DisplaySettings, Settings } from './types';
+import { AppState, Settings } from './types';
+import { STORAGE_KEYS } from './storageKeys';
 
-const initialDisplaySettings: DisplaySettings = {
-  soundEnabled: true,
-  confettiEnabled: true,
-  autoAdvanceSeconds: 0,
-};
-
-const initialSettings: Settings = {
+export const defaultSettings: Settings = {
   removeWinnerAfterDraw: false,
   soundEnabled: true,
   confettiEnabled: true,
@@ -15,19 +10,19 @@ const initialSettings: Settings = {
 
 function loadSettings(): Settings {
   try {
-    const saved = localStorage.getItem('app_settings');
+    const saved = localStorage.getItem(STORAGE_KEYS.settings);
     if (saved) {
-      return { ...initialSettings, ...JSON.parse(saved) };
+      return { ...defaultSettings, ...JSON.parse(saved) };
     }
   } catch {
     // ignore
   }
-  return initialSettings;
+  return { ...defaultSettings };
 }
 
 function saveSettings(settings: Settings): void {
   try {
-    localStorage.setItem('app_settings', JSON.stringify(settings));
+    localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
   } catch {
     // ignore quota errors
   }
@@ -35,16 +30,6 @@ function saveSettings(settings: Settings): void {
 
 export const state: AppState = {
   displayMode: false,
-  displaySettings: { ...initialDisplaySettings },
-  isSpinning: false,
-  wheelRotation: 0,
-  animationFrameId: null,
-  rollAnimFrameId: null,
-  drawnNumbers: new Set<number>(),
-  batchHistory: [],
-  autoAdvanceRemaining: null,
-  currentListName: null,
-  currentItems: [],
 };
 
 export function safeParseJSON<T>(json: string | null, fallback: T): T {

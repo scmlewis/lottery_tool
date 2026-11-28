@@ -4,6 +4,7 @@ import { Contestant, WinnerHistoryEntry, ActivityEntry, Settings } from '../type
 import { useSoundEffects } from '../hooks/useSoundEffects';
 import { useConfetti } from '../hooks/useConfetti';
 import { createActivity } from '../utils';
+import { STORAGE_KEYS } from '../storageKeys';
 
 interface WheelViewProps {
   contestants: Contestant[];
@@ -28,17 +29,55 @@ export default function WheelView({
   const [isSpinning, setIsSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [selectedWinner, setSelectedWinner] = useState<string | null>(null);
+  const [autoAdvanceRemaining, setAutoAdvanceRemaining] = useState<number | null>(null);
   const [totalSpinsCount, setTotalSpinsCount] = useState(() => {
-    const saved = localStorage.getItem('total_spins_count');
-    return saved ? parseInt(saved, 10) : 1284;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.totalSpins);
+      const parsed = saved ? parseInt(saved, 10) : 0;
+      return Number.isFinite(parsed) ? parsed : 0;
+    } catch {
+      return 0;
+    }
   });
 
-  const { startSpinTick, stopSpinTick, playWinnerFanfare } = useSoundEffects();
-  const { launchConfetti, clearConfetti } = useConfetti();
+  const { startSpinTick, stopSpinTick, playWinnerFanfare } = useSoundEffects({
+    soundEnabled: settings.soundEnabled,
+  });
+  const { launchConfetti, clearConfetti } = useConfetti({
+    confettiEnabled: settings.confettiEnabled,
+  });
 
   useEffect(() => {
-    localStorage.setItem('total_spins_count', totalSpinsCount.toString());
+    try {
+      localStorage.setItem(STORAGE_KEYS.totalSpins, totalSpinsCount.toString());
+    } catch {
+      // ignore quota and storage availability errors
+    }
   }, [totalSpinsCount]);
+
+  useEffect(() => {
+    if (!selectedWinner || settings.autoAdvanceSeconds <= 0) {
+      setAutoAdvanceRemaining(null);
+      return;
+    }
+
+    let remaining = settings.autoAdvanceSeconds;
+    setAutoAdvanceRemaining(remaining);
+
+    const interval = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearInterval(interval);
+        setAutoAdvanceRemaining(null);
+        setSelectedWinner(null);
+        clearConfetti();
+        return;
+      }
+      setAutoAdvanceRemaining(remaining);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [selectedWinner, settings.autoAdvanceSeconds, clearConfetti]);
 
   const handleAddItem = (e: React.FormEvent) => {
     e.preventDefault();
@@ -204,6 +243,11 @@ export default function WheelView({
               <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-secondary">The Gilded Selection</span>
               <h3 className="text-3xl font-black text-primary font-headline mt-1 tracking-tight">{selectedWinner}</h3>
               <p className="text-on-surface-variant text-xs mt-3 leading-relaxed">The wheel of destiny has settled.</p>
+              {autoAdvanceRemaining !== null && autoAdvanceRemaining > 0 && (
+                <p className="text-primary/70 text-[10px] mt-2 font-bold uppercase tracking-[0.2em]">
+                  Auto-closing in {autoAdvanceRemaining}s
+                </p>
+              )}
               <button
                 onClick={() => {
                   setSelectedWinner(null);
@@ -326,8 +370,8 @@ export default function WheelView({
             <p className="text-2xl font-bold font-mono text-on-surface">{totalSpinsCount.toLocaleString()}</p>
           </div>
           <div>
-            <p className="text-on-surface-variant text-[10px] font-bold uppercase tracking-widest mb-1.5">Luck Rate</p>
-            <p className="text-2xl font-bold font-mono text-secondary">24%</p>
+            <p className="text-on-surface-variant text-[10px] font-bold uppercase tracking-widest mb-1.5">Winners</p>
+            <p className="text-2xl font-bold font-mono text-secondary">{winnerHistory.length.toLocaleString()}</p>
           </div>
           <div>
             <p className="text-on-surface-variant text-[10px] font-bold uppercase tracking-widest mb-1.5">Recent Win</p>

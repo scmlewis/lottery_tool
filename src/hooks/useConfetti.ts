@@ -1,7 +1,10 @@
 import { useCallback } from 'react';
-import { state } from '../state';
 
-export function useConfetti() {
+interface ConfettiOptions {
+  confettiEnabled: boolean;
+}
+
+export function useConfetti({ confettiEnabled }: ConfettiOptions) {
   const createConfettiPiece = useCallback((container: HTMLElement) => {
     const piece = document.createElement('div');
     piece.className = 'confetti-piece';
@@ -17,7 +20,7 @@ export function useConfetti() {
   }, []);
 
   const launchConfetti = useCallback(() => {
-    if (state.displaySettings.confettiEnabled === false) return;
+    if (!confettiEnabled) return;
     let container = document.getElementById('confetti-container');
     if (!container) {
       container = document.createElement('div');
@@ -29,7 +32,7 @@ export function useConfetti() {
     for (let i = 0; i < count; i++) {
       setTimeout(() => createConfettiPiece(container!), i * 15);
     }
-  }, [createConfettiPiece]);
+  }, [createConfettiPiece, confettiEnabled]);
 
   const clearConfetti = useCallback(() => {
     const container = document.getElementById('confetti-container');

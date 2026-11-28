@@ -1,11 +1,5 @@
 import { motion, AnimatePresence } from 'motion/react';
-
-interface Settings {
-  removeWinnerAfterDraw: boolean;
-  soundEnabled: boolean;
-  confettiEnabled: boolean;
-  autoAdvanceSeconds: number;
-}
+import { Settings } from '../types';
 
 interface SettingsDrawerProps {
   isOpen: boolean;
@@ -24,14 +18,14 @@ export default function SettingsDrawer({
   onResetPresets,
   onClearHistory,
 }: SettingsDrawerProps) {
-  const handleToggle = (key: keyof Settings) => {
+  const handleToggle = (key: 'removeWinnerAfterDraw' | 'soundEnabled' | 'confettiEnabled') => {
     onSettingsChange({
       ...settings,
       [key]: !settings[key],
     });
   };
 
-  const handleNumberChange = (key: keyof Settings, value: number) => {
+  const handleNumberChange = (key: 'autoAdvanceSeconds', value: number) => {
     onSettingsChange({
       ...settings,
       [key]: value,

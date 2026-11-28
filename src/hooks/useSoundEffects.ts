@@ -1,7 +1,10 @@
-import { useCallback, useRef } from 'react';
-import { state } from '../state';
+import { useCallback, useEffect, useRef } from 'react';
 
-export function useSoundEffects() {
+interface SoundEffectsOptions {
+  soundEnabled: boolean;
+}
+
+export function useSoundEffects({ soundEnabled }: SoundEffectsOptions) {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const spinTickIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -46,11 +49,6 @@ export function useSoundEffects() {
     setTimeout(() => playTone(880, 0.2, 'triangle', 0.08), 80);
   }, [playTone]);
 
-  const startSpinTick = useCallback(() => {
-    if (spinTickIntervalRef.current) return;
-    spinTickIntervalRef.current = setInterval(() => playSpinSound(), 80);
-  }, [playSpinSound]);
-
   const stopSpinTick = useCallback(() => {
     if (spinTickIntervalRef.current) {
       clearInterval(spinTickIntervalRef.current);
@@ -58,18 +56,31 @@ export function useSoundEffects() {
     }
   }, []);
 
+  const startSpinTick = useCallback(() => {
+    if (!soundEnabled || spinTickIntervalRef.current) return;
+    spinTickIntervalRef.current = setInterval(() => playSpinSound(), 80);
+  }, [playSpinSound, soundEnabled]);
+
   const playWinnerFanfare = useCallback(() => {
     stopSpinTick();
-    if (state.displaySettings.soundEnabled !== false) {
+    if (soundEnabled) {
       playWinnerChime();
     }
-  }, [stopSpinTick, playWinnerChime]);
+  }, [stopSpinTick, playWinnerChime, soundEnabled]);
 
   const playReveal = useCallback(() => {
-    if (state.displaySettings.soundEnabled !== false) {
+    if (soundEnabled) {
       playRevealSound();
     }
-  }, [playRevealSound]);
+  }, [playRevealSound, soundEnabled]);
+
+  useEffect(() => {
+    if (!soundEnabled) stopSpinTick();
+  }, [soundEnabled, stopSpinTick]);
+
+  useEffect(() => {
+    return () => stopSpinTick();
+  }, [stopSpinTick]);
 
   return { startSpinTick, stopSpinTick, playWinnerFanfare, playReveal };
 }

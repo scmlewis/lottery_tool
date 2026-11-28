@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { state } from '../state';
 
 export function useDisplayMode() {
@@ -51,13 +51,13 @@ export function useDisplayMode() {
     }
   }, [exitDisplayMode]);
 
-  let cursorTimeout: ReturnType<typeof setTimeout> | null = null;
+  const cursorTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const resetCursorTimeout = useCallback(() => {
     showCursor();
-    if (cursorTimeout) clearTimeout(cursorTimeout);
+    if (cursorTimeoutRef.current) clearTimeout(cursorTimeoutRef.current);
     if (state.displayMode) {
-      cursorTimeout = setTimeout(() => {
+      cursorTimeoutRef.current = setTimeout(() => {
         if (state.displayMode) document.body.classList.add('cursor-hidden');
       }, 3000);
     }
@@ -69,7 +69,7 @@ export function useDisplayMode() {
 
   useEffect(() => {
     return () => {
-      if (cursorTimeout) clearTimeout(cursorTimeout);
+      if (cursorTimeoutRef.current) clearTimeout(cursorTimeoutRef.current);
     };
   }, []);
 

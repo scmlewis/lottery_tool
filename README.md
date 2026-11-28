@@ -4,15 +4,14 @@
 
 **A modern web-based lottery drawing application with three powerful modes.**
 
-[![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/HTML)
-[![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/CSS)
-[![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
-[![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
 [![GitHub Pages](https://img.shields.io/badge/GitHub_Pages-222222?style=for-the-badge&logo=githubpages&logoColor=white)](https://pages.github.com/)
 
 <br>
 
-[![Tests](https://img.shields.io/badge/tests-80%20passing-brightgreen?style=flat-square)](#testing)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](#license)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square)](#contributing)
 
@@ -29,32 +28,34 @@
 ### 🎡 Wheel Mode
 - Create a lucky wheel with custom items
 - Spin and draw random winners
-- Remove winners after each draw option
-- Track winner history with batch display
+- Optionally remove winners after each draw
+- Track winner history and session stats
 
 ### 🎲 Number Mode
-- Draw random numbers within a custom range
-- Adjustable "Times Drawn" slider (1–20) for batch draws
-- Exclude previously drawn numbers option
-- Individual number box reveal animations
-- Draw record history with grouped batches
+- Draw random numbers within a custom range (zero and negatives supported)
+- Adjustable quantity slider (1–20) for batch draws
+- Exclude previously drawn numbers — persisted across reloads
+- Individual number reveal animations
+- Save draws to a batch history and copy results
 
 ### 👥 Group Mode
 - Divide people into groups with two strategies:
-  - **By Size** — Each group has N members
-  - **By Count** — Divide into K equal groups
+  - **By Size** — each group gets up to N members (remainder in the last group)
+  - **By Count** — divide into K balanced groups
 - Shuffle members before grouping
-- Export groups as CSV
+- Custom group names (optional)
+- Copy group lists or export as CSV
 - Visual group cards with colored headers
 
 ### ✨ Across All Modes
 - 🌙 Dark glassmorphism theme with per-mode accent colors
 - 📱 Fully responsive design
-- 💾 LocalStorage persistence (data saved in browser)
+- 💾 LocalStorage persistence for contestants, winners, batches, activities, drawn numbers, groups, and settings
 - ⚡ Smooth animations and transitions
-- 🖥️ Fullscreen display mode for ceremonies
-- 🔊 Sound effects and confetti
-- 🧪 80 automated tests
+- 🖥️ Fullscreen display mode with auto-hidden cursor
+- ⏱️ Optional auto-advance that dismisses the winner overlay after a set delay
+- 🔊 Sound effects and confetti, individually toggleable
+- 🎨 Material Symbols icons and Plus Jakarta Sans typography
 
 ---
 
@@ -62,13 +63,15 @@
 
 | Layer | Technology |
 |-------|-----------|
-| **Markup** | Semantic HTML5 |
-| **Styling** | CSS3 — Glassmorphism, gradients, flexbox, grid, animations |
-| **Logic** | Vanilla JavaScript (ES modules, zero dependencies) |
-| **Rendering** | Canvas API (wheel visualization) |
+| **Framework** | React 19 |
+| **Language** | TypeScript (strict) |
+| **Styling** | Tailwind CSS 3 + a small amount of custom CSS for confetti/scrollbars |
+| **Build** | Vite 6 |
+| **Animation** | Motion (Framer Motion) |
+| **Wheel Rendering** | SVG |
+| **Audio** | Web Audio API (synthesized tones, no audio assets) |
 | **Persistence** | LocalStorage |
-| **Testing** | Node.js built-in test runner (`node --test`) |
-| **Hosting** | GitHub Pages |
+| **Hosting** | GitHub Pages (via GitHub Actions) |
 
 ---
 
@@ -76,9 +79,9 @@
 
 **[Open the app](https://scmlewis.github.io/lottery_tool/)** in any modern browser — no installation required!
 
-1. **Wheel Mode** → Add items, click **Start Draw** to spin
-2. **Number Mode** → Set range, adjust slider, click **Start Draw**
-3. **Group Mode** → Add members, choose strategy, click **Start Grouping**
+1. **Wheel Mode** → Add items, click **Spin Wheel**
+2. **Number Mode** → Set range and quantity, click **Draw Numbers**
+3. **Group Mode** → Add members, choose strategy, click **Organize Assembly**
 
 ### Local Development
 
@@ -87,10 +90,18 @@
 git clone https://github.com/scmlewis/lottery_tool.git
 cd lottery_tool
 
-# Start local server
-node serve.js
+# Install dependencies
+npm install
 
-# Open http://localhost:8080
+# Start the dev server (http://localhost:3000)
+npm run dev
+```
+
+### Production Build
+
+```bash
+npm run build    # type-check, then build to dist/
+npm run preview  # serve the production build locally
 ```
 
 ---
@@ -99,43 +110,44 @@ node serve.js
 
 ```
 lottery_tool/
-├── index.html              # Single-page app (all HTML)
-├── styles.css              # All styles (glassmorphism dark theme)
-├── js/
-│   ├── app.js              # Main wiring, event listeners, list management
-│   ├── state.js            # Shared state object and helpers
-│   ├── storage.js          # LocalStorage persistence
-│   ├── utils.js            # Utilities (shuffle, parse, debounce, toast)
-│   ├── wheel.js            # Canvas wheel rendering and spin animation
-│   ├── number.js           # Number draw logic, history, and lifecycle
-│   ├── group.js            # Group management, algorithms, and CSV export
-│   └── display.js          # Fullscreen mode, audio, confetti, overlay
-├── tests/
-│   ├── unit/               # Unit tests (utils, storage, state, group)
-│   └── integration/        # Integration tests (number draw lifecycle)
-├── serve.js                # Local development server (port 8080)
-├── package.json            # Test runner configuration
-└── .github/workflows/
-    └── deploy.yml          # GitHub Pages deployment
+├── index.html
+├── src/
+│   ├── main.tsx              # React entry point
+│   ├── App.tsx               # App shell, navigation, persisted state
+│   ├── index.css             # Tailwind entry + confetti/scrollbar styles
+│   ├── types.ts              # Shared domain types
+│   ├── state.ts              # Settings load/save and safe JSON parsing
+│   ├── storageKeys.ts        # Single source of truth for LocalStorage keys
+│   ├── utils.ts              # Activity feed helpers
+│   ├── components/
+│   │   ├── DashboardView.tsx
+│   │   ├── WheelView.tsx
+│   │   ├── NumberView.tsx
+│   │   ├── GroupView.tsx
+│   │   └── SettingsDrawer.tsx
+│   └── hooks/
+│       ├── usePersistedState.ts
+│       ├── useDisplayMode.ts
+│       ├── useSoundEffects.ts
+│       └── useConfetti.ts
+├── vite.config.ts
+├── tailwind.config.js
+├── tsconfig.json
+└── .github/workflows/deploy.yml
 ```
 
 ---
 
-## Testing
+## Verification
+
+There is no automated test suite yet. The checks currently available are:
 
 ```bash
-# Run all tests
-npm test
-
-# Run specific test suite
-node --test tests/integration/pickNumber.test.js
+npm run lint     # tsc --noEmit
+npm run build    # tsc && vite build
 ```
 
-**80 tests** covering:
-- Utility functions (shuffle, parse, debounce)
-- Storage layer (get, save, settings)
-- Grouping algorithms (by size, by count, preview)
-- Number draw lifecycle (Promise API, persistence, exclude logic)
+CI runs `npm ci` and `npm run build` on every push to `main`, then deploys `dist/` to GitHub Pages.
 
 ---
 

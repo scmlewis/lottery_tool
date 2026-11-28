@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { motion } from 'motion/react';
 import { GroupAssignment, ActivityEntry } from '../types';
 import { createActivity } from '../utils';
+import { buildGroups, parseNames, shuffle, toAssignments } from '../grouping';
+import { usePersistedState } from '../hooks/usePersistedState';
+import { STORAGE_KEYS } from '../storageKeys';
 
 const ACCENT_COLORS = [
   'border-primary',
@@ -14,6 +17,10 @@ const ACCENT_COLORS = [
   'border-amber-500',
 ];
 
+function escapeCsv(value: string): string {
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
 interface GroupViewProps {
   onAddActivity: (activity: ActivityEntry) => void;
 }
@@ -23,53 +30,22 @@ export default function GroupView({ onAddActivity }: GroupViewProps) {
   const [groupNamesText, setGroupNamesText] = useState('');
   const [strategy, setStrategy] = useState<'count' | 'size'>('count');
   const [strategyVal, setStrategyVal] = useState(4);
-  const [groups, setGroups] = useState<GroupAssignment[]>([]);
+  const [groups, setGroups] = usePersistedState<GroupAssignment[]>(STORAGE_KEYS.groups, []);
 
   const handleOrganize = () => {
-    const names = registryText
-      .split(/[\n,]+/)
-      .map((name) => name.trim())
-      .filter((name) => name.length > 0);
+    const names = parseNames(registryText);
 
     if (names.length === 0) {
       alert('Please enter at least one member name.');
       return;
     }
 
-    const shuffled = [...names];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
+    const customNames = parseNames(groupNamesText);
+    const plans = buildGroups(shuffle(names), strategy, strategyVal, customNames);
+    const newGroups = toAssignments(plans, ACCENT_COLORS);
+    setGroups(newGroups);
 
-    let calculatedGroupCount = 4;
-    if (strategy === 'count') {
-      calculatedGroupCount = Math.min(strategyVal, shuffled.length);
-    } else {
-      calculatedGroupCount = Math.ceil(shuffled.length / Math.max(1, strategyVal));
-    }
-
-    const customNames = groupNamesText
-      .split(/[\n,]+/)
-      .map((name) => name.trim())
-      .filter((name) => name.length > 0);
-
-    const newGroups: GroupAssignment[] = Array.from({ length: calculatedGroupCount }, (_, i) => ({
-      id: `group-assign-${i}-${Date.now()}`,
-      name: customNames[i] || `Group ${i + 1}`,
-      members: [],
-      color: ACCENT_COLORS[i % ACCENT_COLORS.length],
-    }));
-
-    shuffled.forEach((name, index) => {
-      const targetGroupIdx = index % calculatedGroupCount;
-      newGroups[targetGroupIdx].members.push(name);
-    });
-
-    const filteredGroups = newGroups.filter((g) => g.members.length > 0);
-    setGroups(filteredGroups);
-
-    onAddActivity(createActivity('group', `Organized ${filteredGroups.length} groups`, 'Group Mode'));
+    onAddActivity(createActivity('group', `Organized ${newGroups.length} groups`, 'Group Mode'));
   };
 
   const handleCopyLists = () => {
@@ -89,7 +65,7 @@ export default function GroupView({ onAddActivity }: GroupViewProps) {
         rows.push([g.name, m]);
       });
     });
-    const csv = rows.map((r) => r.join(',')).join('\n');
+    const csv = rows.map((row) => row.map(escapeCsv).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
