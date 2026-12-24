@@ -6,12 +6,14 @@ import {
   GroupDraftState,
   NumberBatchEntry,
   PersistedWorkspaceV2,
+  PrizeItem,
   SavedRoster,
   Settings,
   WinnerHistoryEntry,
 } from '../types';
 import { STORAGE_KEYS } from '../storageKeys';
 import { generateId } from '../lib/random';
+import { SharedSetupPayload } from '../lib/shareLink';
 
 export const defaultSettings: Settings = {
   removeWinnerAfterDraw: false,
@@ -34,6 +36,7 @@ export function createEmptyWorkspace(): PersistedWorkspaceV2 {
     version: 2,
     settings: { ...defaultSettings },
     contestants: [],
+    prizes: [],
     winnerHistory: [],
     totalSpins: 0,
     numberBatches: [],
@@ -86,6 +89,25 @@ export function sanitizeWorkspace(input: unknown): PersistedWorkspaceV2 {
             typeof c.weight === 'number' && Number.isFinite(c.weight)
               ? Math.max(1, Math.min(100, Math.floor(c.weight)))
               : 1,
+          absent: Boolean(c.absent),
+          eliminated: Boolean(c.eliminated),
+        }))
+    : [];
+
+  const prizes: PrizeItem[] = Array.isArray(obj.prizes)
+    ? obj.prizes
+        .filter((p): p is PrizeItem => Boolean(p && typeof p.title === 'string' && p.title.trim()))
+        .map((p) => ({
+          id: typeof p.id === 'string' && p.id ? p.id : generateId('prize'),
+          title: p.title.trim(),
+          quantity:
+            typeof p.quantity === 'number' && Number.isFinite(p.quantity)
+              ? Math.max(1, Math.min(99, Math.floor(p.quantity)))
+              : 1,
+          awardedCount:
+            typeof p.awardedCount === 'number' && Number.isFinite(p.awardedCount)
+              ? Math.max(0, Math.floor(p.awardedCount))
+              : 0,
         }))
     : [];
 
@@ -96,6 +118,10 @@ export function sanitizeWorkspace(input: unknown): PersistedWorkspaceV2 {
           id: typeof w.id === 'string' && w.id ? w.id : generateId('win'),
           name: w.name,
           timestamp: typeof w.timestamp === 'number' ? w.timestamp : Date.now(),
+          ...(typeof w.prize === 'string' && w.prize ? { prize: w.prize } : {}),
+          ...(typeof w.receiptDigest === 'string' && w.receiptDigest
+            ? { receiptDigest: w.receiptDigest }
+            : {}),
         }))
     : [];
 
@@ -159,6 +185,7 @@ export function sanitizeWorkspace(input: unknown): PersistedWorkspaceV2 {
     version: 2,
     settings,
     contestants,
+    prizes,
     winnerHistory,
     totalSpins,
     numberBatches,
@@ -230,14 +257,23 @@ export type WorkspaceAction =
   | { type: 'ADD_CONTESTANT'; name: string; weight?: number }
   | { type: 'ADD_CONTESTANTS'; entries: Array<{ name: string; weight?: number }> }
   | { type: 'UPDATE_CONTESTANT_WEIGHT'; id: string; weight: number }
+  | { type: 'TOGGLE_CONTESTANT_ABSENT'; id: string }
+  | { type: 'RESTORE_ELIMINATED' }
   | { type: 'DELETE_CONTESTANT'; id: string }
   | { type: 'CLEAR_CONTESTANTS' }
   | { type: 'REPLACE_CONTESTANTS'; names: string[] }
+  | { type: 'ADD_PRIZE'; title: string; quantity?: number }
+  | { type: 'DELETE_PRIZE'; id: string }
+  | { type: 'RESET_PRIZE_PROGRESS' }
+  | { type: 'CLEAR_PRIZES' }
   | {
       type: 'RECORD_WHEEL_WIN';
       winnerId: string;
       winnerName: string;
       removeAfterDraw: boolean;
+      prizeId?: string;
+      prizeTitle?: string;
+      receiptDigest?: string;
       activity: ActivityEntry;
     }
   | { type: 'CLEAR_WINNER_HISTORY' }
@@ -248,12 +284,14 @@ export type WorkspaceAction =
   | { type: 'CLEAR_DRAWN_NUMBERS' }
   | { type: 'SET_GROUPS'; groups: GroupAssignment[] }
   | { type: 'UPDATE_GROUP_DRAFT'; patch: Partial<GroupDraftState> }
+  | { type: 'TOGGLE_PIN_GROUP_MEMBER'; groupId: string; memberName: string }
   | {
       type: 'MOVE_GROUP_MEMBER';
       fromGroupId: string;
       memberIndex: number;
       toGroupId: string;
     }
+  | { type: 'LOAD_SHARED_SETUP'; payload: SharedSetupPayload }
   | { type: 'SAVE_ROSTER'; name: string; members: string[] }
   | { type: 'DELETE_ROSTER'; id: string }
   | { type: 'ADD_ACTIVITY'; activity: ActivityEntry }
@@ -305,6 +343,22 @@ export function workspaceReducer(
       };
     }
 
+    case 'TOGGLE_CONTESTANT_ABSENT':
+      return {
+        ...state,
+        contestants: state.contestants.map((c) =>
+          c.id === action.id ? { ...c, absent: !c.absent } : c
+        ),
+      };
+
+    case 'RESTORE_ELIMINATED':
+      return {
+        ...state,
+        contestants: state.contestants.map((c) =>
+          c.eliminated ? { ...c, eliminated: false } : c
+        ),
+      };
+
     case 'DELETE_CONTESTANT':
       return {
         ...state,
@@ -320,22 +374,61 @@ export function workspaceReducer(
         contestants: action.names
           .map((n) => n.trim())
           .filter(Boolean)
-          .map((name) => ({ id: generateId('item'), name, weight: 1 })),
+          .map((name) => ({ id: generateId('item'), name, weight: 1, absent: false, eliminated: false })),
       };
+
+    case 'ADD_PRIZE': {
+      const title = action.title.trim();
+      if (!title) return state;
+      const quantity = Math.max(1, Math.min(99, Math.floor(action.quantity ?? 1)));
+      return {
+        ...state,
+        prizes: [
+          ...state.prizes,
+          { id: generateId('prize'), title, quantity, awardedCount: 0 },
+        ],
+      };
+    }
+
+    case 'DELETE_PRIZE':
+      return {
+        ...state,
+        prizes: state.prizes.filter((p) => p.id !== action.id),
+      };
+
+    case 'RESET_PRIZE_PROGRESS':
+      return {
+        ...state,
+        prizes: state.prizes.map((p) => ({ ...p, awardedCount: 0 })),
+      };
+
+    case 'CLEAR_PRIZES':
+      return { ...state, prizes: [] };
 
     case 'RECORD_WHEEL_WIN': {
       const entry: WinnerHistoryEntry = {
         id: generateId('win'),
         name: action.winnerName,
         timestamp: Date.now(),
+        ...(action.prizeTitle ? { prize: action.prizeTitle } : {}),
+        ...(action.receiptDigest ? { receiptDigest: action.receiptDigest } : {}),
       };
       return {
         ...state,
         winnerHistory: [entry, ...state.winnerHistory],
         totalSpins: state.totalSpins + 1,
         contestants: action.removeAfterDraw
-          ? state.contestants.filter((c) => c.id !== action.winnerId)
+          ? state.contestants.map((c) =>
+              c.id === action.winnerId ? { ...c, eliminated: true } : c
+            )
           : state.contestants,
+        prizes: action.prizeId
+          ? state.prizes.map((p) =>
+              p.id === action.prizeId
+                ? { ...p, awardedCount: Math.min(p.quantity, p.awardedCount + 1) }
+                : p
+            )
+          : state.prizes,
         activities: [action.activity, ...state.activities].slice(0, 50),
       };
     }
@@ -380,6 +473,22 @@ export function workspaceReducer(
         groupDraft: { ...state.groupDraft, ...action.patch },
       };
 
+    case 'TOGGLE_PIN_GROUP_MEMBER':
+      return {
+        ...state,
+        groups: state.groups.map((g) => {
+          if (g.id !== action.groupId) return g;
+          const current = g.pinnedMembers ?? [];
+          const exists = current.includes(action.memberName);
+          return {
+            ...g,
+            pinnedMembers: exists
+              ? current.filter((m) => m !== action.memberName)
+              : [...current, action.memberName],
+          };
+        }),
+      };
+
     case 'MOVE_GROUP_MEMBER': {
       if (action.fromGroupId === action.toGroupId) return state;
       const source = state.groups.find((g) => g.id === action.fromGroupId);
@@ -394,6 +503,7 @@ export function workspaceReducer(
             return {
               ...g,
               members: g.members.filter((_, idx) => idx !== action.memberIndex),
+              pinnedMembers: (g.pinnedMembers ?? []).filter((m) => m !== member),
             };
           }
           if (g.id === action.toGroupId) {
@@ -401,6 +511,39 @@ export function workspaceReducer(
           }
           return g;
         }),
+      };
+    }
+
+    case 'LOAD_SHARED_SETUP': {
+      const { payload } = action;
+      return {
+        ...state,
+        ...(payload.contestants
+          ? {
+              contestants: payload.contestants.map((c) => ({
+                id: generateId('item'),
+                name: c.name.trim(),
+                weight: Math.max(1, Math.min(100, Math.floor(c.weight ?? 1))),
+                absent: false,
+                eliminated: false,
+              })),
+            }
+          : {}),
+        ...(payload.prizes
+          ? {
+              prizes: payload.prizes.map((p) => ({
+                id: generateId('prize'),
+                title: p.title.trim(),
+                quantity: Math.max(1, Math.min(99, Math.floor(p.quantity))),
+                awardedCount: 0,
+              })),
+            }
+          : {}),
+        groupDraft: {
+          ...state.groupDraft,
+          ...(payload.groupRegistry !== undefined ? { registryText: payload.groupRegistry } : {}),
+          ...(payload.groupNames !== undefined ? { groupNamesText: payload.groupNames } : {}),
+        },
       };
     }
 

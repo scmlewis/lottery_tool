@@ -7,13 +7,15 @@ import {
   Dices,
   RotateCcw,
   Save,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import { ActivityEntry, NumberBatchEntry, Settings } from '../types';
 import { useSoundEffects } from '../hooks/useSoundEffects';
 import { useTransientFlag } from '../hooks/useTransientFlag';
 import { copyToClipboard, createActivity, prefersReducedMotion } from '../utils';
-import { computeDrawOdds, drawNumbers, generateId } from '../lib/random';
+import { computeDrawOdds, drawNumbers, generateId, secureRandomInt } from '../lib/random';
+import { DrawReceipt, createDrawReceipt, formatReceiptForChat } from '../lib/fairness';
 import Switch from './ui/Switch';
 
 interface NumberViewProps {
@@ -33,10 +35,10 @@ const MIN_ALLOWED = -1_000_000_000;
 const MAX_ALLOWED = 1_000_000_000;
 
 const PRESETS = [
-  { label: '6 / 49', min: 1, max: 49, qty: 6 },
-  { label: '1 – 100', min: 1, max: 100, qty: 1 },
-  { label: 'Dice (1–6)', min: 1, max: 6, qty: 2 },
-  { label: '-50 .. 50', min: -50, max: 50, qty: 5 },
+  { label: 'Powerball 5+1', min: 1, max: 69, qty: 5, bonus: true, bonusMin: 1, bonusMax: 26 },
+  { label: '6 / 49', min: 1, max: 49, qty: 6, bonus: false, bonusMin: 1, bonusMax: 10 },
+  { label: '1 – 100', min: 1, max: 100, qty: 1, bonus: false, bonusMin: 1, bonusMax: 10 },
+  { label: 'Dice (1–6)', min: 1, max: 6, qty: 2, bonus: false, bonusMin: 1, bonusMax: 6 },
 ];
 
 function parseClampedInt(raw: string): number | null {
@@ -63,6 +65,11 @@ export default function NumberView({
   const [maxInput, setMaxInput] = useState('99');
   const [quantity, setQuantity] = useState(6);
   const [latestDraw, setLatestDraw] = useState<number[]>([]);
+  const [latestBonus, setLatestBonus] = useState<number | null>(null);
+  const [latestReceipt, setLatestReceipt] = useState<DrawReceipt | null>(null);
+  const [bonusEnabled, setBonusEnabled] = useState(false);
+  const [bonusMinInput, setBonusMinInput] = useState('1');
+  const [bonusMaxInput, setBonusMaxInput] = useState('26');
   const [drawId, setDrawId] = useState(0);
   const [savedDrawId, setSavedDrawId] = useState<number | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -70,12 +77,15 @@ export default function NumberView({
   const [allowDuplicates, setAllowDuplicates] = useState(false);
   const [copiedBatchId, setCopiedBatchId] = useState<string | null>(null);
   const [copied, markCopied] = useTransientFlag();
+  const [proofCopied, markProofCopied] = useTransientFlag();
 
   const drawTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const drawnSet = useMemo(() => new Set(drawnNumbers), [drawnNumbers]);
 
   const minVal = useMemo(() => parseClampedInt(minInput), [minInput]);
   const maxVal = useMemo(() => parseClampedInt(maxInput), [maxInput]);
+  const bonusMinVal = useMemo(() => parseClampedInt(bonusMinInput) ?? 1, [bonusMinInput]);
+  const bonusMaxVal = useMemo(() => parseClampedInt(bonusMaxInput) ?? 26, [bonusMaxInput]);
   const isRangeValid = minVal !== null && maxVal !== null;
 
   useEffect(() => {
@@ -117,11 +127,13 @@ export default function NumberView({
       allowDuplicates,
       excluded: excludeDrawn ? drawnSet : undefined,
     });
+    const bonusNum = bonusEnabled ? secureRandomInt(bonusMinVal, bonusMaxVal) : null;
 
     const delay = prefersReducedMotion() ? 60 : DRAW_DELAY_MS;
     drawTimerRef.current = setTimeout(() => {
       drawTimerRef.current = null;
       setLatestDraw(drawn);
+      setLatestBonus(bonusNum);
       setDrawId((prev) => prev + 1);
       setIsDrawing(false);
       playReveal();
@@ -131,9 +143,17 @@ export default function NumberView({
       }
 
       if (drawn.length > 0) {
-        onAddActivity(
-          createActivity('number', `Drew numbers: [${drawn.join(', ')}]`, 'Number Mode')
-        );
+        const outcomeStr =
+          bonusNum !== null ? `[${drawn.join(', ')}] + Bonus ${bonusNum}` : `[${drawn.join(', ')}]`;
+        onAddActivity(createActivity('number', `Drew numbers: ${outcomeStr}`, 'Number Mode'));
+        void createDrawReceipt({
+          id: generateId('rcpt'),
+          mode: 'number',
+          poolSummary: `Range [${Math.min(minVal, maxVal)}..${Math.max(minVal, maxVal)}]${
+            bonusEnabled ? ` + Bonus [${Math.min(bonusMinVal, bonusMaxVal)}..${Math.max(bonusMinVal, bonusMaxVal)}]` : ''
+          }`,
+          outcome: outcomeStr,
+        }).then(setLatestReceipt);
       }
     }, delay);
   }, [
@@ -144,6 +164,9 @@ export default function NumberView({
     allowDuplicates,
     excludeDrawn,
     drawnSet,
+    bonusEnabled,
+    bonusMinVal,
+    bonusMaxVal,
     playReveal,
     onAddDrawnNumbers,
     onAddActivity,
@@ -171,6 +194,7 @@ export default function NumberView({
       batchNumber: nextBatchNum,
       timestamp: Date.now(),
       numbers: latestDraw,
+      ...(latestBonus !== null ? { bonusNumber: latestBonus } : {}),
       min: Math.min(minVal, maxVal),
       max: Math.max(minVal, maxVal),
     };
@@ -181,7 +205,14 @@ export default function NumberView({
 
   const handleCopyAll = async () => {
     if (latestDraw.length === 0) return;
-    if (await copyToClipboard(latestDraw.join(', '))) markCopied();
+    const text =
+      latestBonus !== null ? `${latestDraw.join(', ')} + Bonus ${latestBonus}` : latestDraw.join(', ');
+    if (await copyToClipboard(text)) markCopied();
+  };
+
+  const handleCopyProof = async () => {
+    if (!latestReceipt) return;
+    if (await copyToClipboard(formatReceiptForChat(latestReceipt))) markProofCopied();
   };
 
   const handleCopyBatch = async (batch: NumberBatchEntry) => {
@@ -195,6 +226,9 @@ export default function NumberView({
     setMinInput(String(p.min));
     setMaxInput(String(p.max));
     setQuantity(p.qty);
+    setBonusEnabled(p.bonus);
+    setBonusMinInput(String(p.bonusMin));
+    setBonusMaxInput(String(p.bonusMax));
   };
 
   const formatBall = (num: number) => {
@@ -327,6 +361,43 @@ export default function NumberView({
                 checked={allowDuplicates}
                 onChange={setAllowDuplicates}
               />
+              <Switch
+                id="num-bonus-label"
+                label="Bonus Ball (Powerball)"
+                description="Draw 1 extra vermilion bonus ball from its own range."
+                checked={bonusEnabled}
+                onChange={setBonusEnabled}
+              />
+              {bonusEnabled && (
+                <div className="grid grid-cols-2 gap-3 pl-2 border-l-2 border-secondary/50">
+                  <div className="space-y-1">
+                    <label htmlFor="bonus-min" className="text-[10px] font-mono uppercase text-on-surface-variant">
+                      Bonus Min
+                    </label>
+                    <input
+                      id="bonus-min"
+                      type="text"
+                      inputMode="numeric"
+                      value={bonusMinInput}
+                      onChange={(e) => setBonusMinInput(e.target.value)}
+                      className="studio-well w-full px-2.5 py-1.5 text-xs font-mono text-secondary outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="bonus-max" className="text-[10px] font-mono uppercase text-on-surface-variant">
+                      Bonus Max
+                    </label>
+                    <input
+                      id="bonus-max"
+                      type="text"
+                      inputMode="numeric"
+                      value={bonusMaxInput}
+                      onChange={(e) => setBonusMaxInput(e.target.value)}
+                      className="studio-well w-full px-2.5 py-1.5 text-xs font-mono text-secondary outline-none"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             {excludeDrawn && poolStats && (
@@ -457,6 +528,21 @@ export default function NumberView({
                     );
                   })
                 )}
+                {latestBonus !== null && (
+                  <m.div
+                    key={`${drawId}-bonus-${latestBonus}`}
+                    initial={{ scale: 0.4, opacity: 0, y: 24 }}
+                    animate={{ scale: 1, opacity: 1, y: 0 }}
+                    transition={{ type: 'spring', damping: 14, stiffness: 140, delay: 0.35 }}
+                    title="Bonus Ball"
+                    className="w-20 h-20 md:w-24 md:h-24 rounded-full text-2xl md:text-4xl bg-gradient-to-br from-secondary to-secondary-container flex items-center justify-center text-on-secondary font-extrabold font-mono shadow-2xl shadow-secondary/30 border-2 border-white/30 select-none relative"
+                  >
+                    <span className="absolute -top-2 px-1.5 py-0.5 rounded bg-background border border-secondary/50 text-[9px] font-mono uppercase tracking-wider text-secondary">
+                      Bonus
+                    </span>
+                    {formatBall(latestBonus)}
+                  </m.div>
+                )}
               </div>
 
               {latestDraw.length > 0 && (
@@ -465,19 +551,19 @@ export default function NumberView({
                     type="button"
                     onClick={handleSaveBatch}
                     disabled={isLatestSaved}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-surface-container-highest text-primary text-xs font-bold uppercase tracking-widest hover:bg-surface-variant transition-colors border border-primary/15 disabled:opacity-55 disabled:pointer-events-none cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-surface-container-highest text-primary text-xs font-mono font-bold uppercase tracking-wider hover:bg-surface-variant transition-colors border border-primary/20 disabled:opacity-55 disabled:pointer-events-none cursor-pointer"
                   >
                     {isLatestSaved ? (
                       <Check className="w-3.5 h-3.5" aria-hidden="true" />
                     ) : (
                       <Save className="w-3.5 h-3.5" aria-hidden="true" />
                     )}
-                    {isLatestSaved ? 'Saved' : 'Save to Batch'}
+                    {isLatestSaved ? 'Saved' : 'Save Batch'}
                   </button>
                   <button
                     type="button"
                     onClick={handleCopyAll}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-transparent border border-outline-variant/40 text-on-surface-variant text-xs font-bold uppercase tracking-widest hover:border-primary/50 hover:text-on-surface transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-transparent border border-outline-variant/40 text-on-surface-variant text-xs font-mono font-bold uppercase tracking-wider hover:border-primary/50 hover:text-on-surface transition-colors cursor-pointer"
                     aria-live="polite"
                   >
                     {copied ? (
@@ -485,8 +571,18 @@ export default function NumberView({
                     ) : (
                       <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                     )}
-                    {copied ? 'Copied' : 'Copy All'}
+                    {copied ? 'Copied' : 'Copy'}
                   </button>
+                  {latestReceipt && (
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyProof()}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono font-bold uppercase tracking-wider hover:bg-emerald-500/20 transition-colors cursor-pointer"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                      {proofCopied ? 'Proof Copied' : `Proof #${latestReceipt.digest.slice(0, 6)}`}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -542,6 +638,14 @@ export default function NumberView({
                             {formatBall(num)}
                           </span>
                         ))}
+                        {batch.bonusNumber !== undefined && (
+                          <span
+                            title="Bonus Ball"
+                            className="min-w-[32px] h-8 px-2 rounded-full bg-secondary/20 border border-secondary/50 flex items-center justify-center text-xs text-secondary font-bold font-mono shadow-sm"
+                          >
+                            +{formatBall(batch.bonusNumber)}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">

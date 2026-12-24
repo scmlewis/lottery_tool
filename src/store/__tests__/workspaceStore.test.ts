@@ -31,14 +31,15 @@ describe('workspaceStore', () => {
     expect(loaded.settings.autoAdvanceSeconds).toBe(5);
   });
 
-  it('removes exact winning contestant ID even when duplicate names exist', () => {
+  it('marks exact winning contestant eliminated (restorable) and advances prize queue', () => {
     let state = createEmptyWorkspace();
     state = {
       ...state,
       contestants: [
-        { id: 'id-1', name: 'Alex', weight: 1 },
-        { id: 'id-2', name: 'Alex', weight: 1 },
+        { id: 'id-1', name: 'Alex', weight: 1, absent: false, eliminated: false },
+        { id: 'id-2', name: 'Alex', weight: 1, absent: false, eliminated: false },
       ],
+      prizes: [{ id: 'p-1', title: 'Grand Prize', quantity: 2, awardedCount: 0 }],
     };
 
     state = workspaceReducer(state, {
@@ -46,18 +47,26 @@ describe('workspaceStore', () => {
       winnerId: 'id-2',
       winnerName: 'Alex',
       removeAfterDraw: true,
+      prizeId: 'p-1',
+      prizeTitle: 'Grand Prize',
+      receiptDigest: 'ABCDEF1234567890',
       activity: {
         id: 'act-1',
-        title: 'Spun "Alex"',
+        title: 'Awarded "Grand Prize" to Alex',
         subtitle: 'Wheel Mode',
         type: 'wheel',
         timestamp: Date.now(),
       },
     });
 
-    expect(state.contestants).toEqual([{ id: 'id-1', name: 'Alex', weight: 1 }]);
-    expect(state.totalSpins).toBe(1);
-    expect(state.winnerHistory[0].name).toBe('Alex');
+    expect(state.contestants.find((c) => c.id === 'id-1')?.eliminated).toBe(false);
+    expect(state.contestants.find((c) => c.id === 'id-2')?.eliminated).toBe(true);
+    expect(state.prizes[0].awardedCount).toBe(1);
+    expect(state.winnerHistory[0].prize).toBe('Grand Prize');
+    expect(state.winnerHistory[0].receiptDigest).toBe('ABCDEF1234567890');
+
+    state = workspaceReducer(state, { type: 'RESTORE_ELIMINATED' });
+    expect(state.contestants.every((c) => !c.eliminated)).toBe(true);
   });
 
   it('moves members between groups cleanly', () => {

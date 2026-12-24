@@ -7,7 +7,10 @@ import {
   Copy,
   Download,
   FileText,
+  Image as ImageIcon,
   Link2,
+  Pin,
+  PinOff,
   Plus,
   Shuffle,
   Trash2,
@@ -24,8 +27,9 @@ import {
   Settings,
 } from '../types';
 import { copyToClipboard, createActivity } from '../utils';
-import { buildGroups, parseNames, shuffle, toAssignments } from '../grouping';
+import { buildGroupsWithPins, parseNames, shuffle, toAssignments } from '../grouping';
 import { downloadCsv } from '../lib/csv';
+import { exportGroupsAsPng } from '../lib/exportGroupPng';
 import { generateId } from '../lib/random';
 import { useTransientFlag } from '../hooks/useTransientFlag';
 import { useSoundEffects } from '../hooks/useSoundEffects';
@@ -50,6 +54,7 @@ interface GroupViewProps {
   settings: Settings;
   onSetGroups: (groups: GroupAssignment[]) => void;
   onUpdateDraft: (patch: Partial<GroupDraftState>) => void;
+  onTogglePinMember: (groupId: string, memberName: string) => void;
   onMoveMember: (fromGroupId: string, memberIndex: number, toGroupId: string) => void;
   onSaveRoster: (name: string, members: string[]) => void;
   onDeleteRoster: (id: string) => void;
@@ -65,6 +70,7 @@ export default function GroupView({
   settings,
   onSetGroups,
   onUpdateDraft,
+  onTogglePinMember,
   onMoveMember,
   onSaveRoster,
   onDeleteRoster,
@@ -89,14 +95,15 @@ export default function GroupView({
     }
 
     const customNames = parseNames(draft.groupNamesText);
-    const plans = buildGroups(
+    const { plans, pinnedByGroup } = buildGroupsWithPins(
       shuffle(parsedMembers),
       draft.strategy,
       draft.strategyVal,
       customNames,
-      draft.rules
+      draft.rules,
+      groups
     );
-    const newGroups = toAssignments(plans, ACCENT_COLORS);
+    const newGroups = toAssignments(plans, ACCENT_COLORS, pinnedByGroup);
     onSetGroups(newGroups);
     playShuffle();
     onAddActivity(
@@ -163,6 +170,13 @@ export default function GroupView({
       g.members.forEach((m) => rows.push([g.name, m]));
     });
     downloadCsv('groups.csv', rows);
+  };
+
+  const handleExportPng = () => {
+    if (groups.length === 0) return;
+    if (exportGroupsAsPng(groups, 'lucky-draw-teams.png')) {
+      onNotify('Team sheet PNG downloaded.', 'success');
+    }
   };
 
   const getInitials = (name: string) => {
@@ -444,30 +458,67 @@ export default function GroupView({
                     </span>
                   </div>
                   <ul className="space-y-3">
-                    {group.members.map((member, mIdx) => (
-                      <li key={`${member}-${mIdx}`} className="flex items-center justify-between gap-2 group/item">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-9 h-9 rounded-full bg-surface-container-highest shrink-0 flex items-center justify-center text-primary font-bold text-xs ring-2 ring-primary/20">
-                            {getInitials(member)}
+                    {group.members.map((member, mIdx) => {
+                      const isPinned = group.pinnedMembers?.includes(member) ?? false;
+                      return (
+                        <li
+                          key={`${member}-${mIdx}`}
+                          className="flex items-center justify-between gap-2 group/item"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center font-bold text-xs ring-2 ${
+                                isPinned
+                                  ? 'bg-primary/20 text-primary ring-primary/60'
+                                  : 'bg-surface-container-highest text-primary ring-primary/20'
+                              }`}
+                            >
+                              {getInitials(member)}
+                            </div>
+                            <span className="text-sm font-medium text-on-surface truncate">
+                              {member}
+                            </span>
                           </div>
-                          <span className="text-sm font-medium text-on-surface truncate">{member}</span>
-                        </div>
-                        {groups.length > 1 && (
-                          <select
-                            aria-label={`Move ${member} to another group`}
-                            value={group.id}
-                            onChange={(e) => onMoveMember(group.id, mIdx, e.target.value)}
-                            className="opacity-70 group-hover/item:opacity-100 focus:opacity-100 bg-surface-container-lowest border border-white/10 rounded px-2 py-1 text-[11px] text-on-surface-variant hover:text-primary cursor-pointer outline-none"
-                          >
-                            {groups.map((target) => (
-                              <option key={target.id} value={target.id}>
-                                {target.id === group.id ? 'Move…' : `→ ${target.name}`}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      </li>
-                    ))}
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => onTogglePinMember(group.id, member)}
+                              aria-label={isPinned ? `Unpin ${member}` : `Pin ${member} to ${group.name}`}
+                              title={
+                                isPinned
+                                  ? 'Pinned — stays in this group on re-shuffle'
+                                  : 'Pin member in this group'
+                              }
+                              className={`p-1.5 rounded border transition-colors cursor-pointer ${
+                                isPinned
+                                  ? 'bg-primary/15 border-primary/40 text-primary'
+                                  : 'bg-surface-container-lowest border-white/[0.08] text-on-surface-variant/70 hover:text-primary opacity-75 group-hover/item:opacity-100'
+                              }`}
+                            >
+                              {isPinned ? (
+                                <PinOff className="w-3.5 h-3.5" aria-hidden="true" />
+                              ) : (
+                                <Pin className="w-3.5 h-3.5" aria-hidden="true" />
+                              )}
+                            </button>
+                            {groups.length > 1 && (
+                              <select
+                                aria-label={`Move ${member} to another group`}
+                                value={group.id}
+                                onChange={(e) => onMoveMember(group.id, mIdx, e.target.value)}
+                                className="opacity-70 group-hover/item:opacity-100 focus:opacity-100 bg-surface-container-lowest border border-white/10 rounded px-2 py-1 text-[11px] text-on-surface-variant hover:text-primary cursor-pointer outline-none"
+                              >
+                                {groups.map((target) => (
+                                  <option key={target.id} value={target.id}>
+                                    {target.id === group.id ? 'Move…' : `→ ${target.name}`}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               ))
@@ -499,10 +550,19 @@ export default function GroupView({
               type="button"
               onClick={handleExportCSV}
               disabled={groups.length === 0}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface-container-highest text-primary text-xs font-bold uppercase tracking-wider hover:opacity-90 disabled:opacity-40 transition-all cursor-pointer border border-primary/15"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-surface-container-highest text-primary text-xs font-mono font-bold uppercase tracking-wider hover:opacity-90 disabled:opacity-40 transition-all cursor-pointer border border-primary/20"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
-              Export CSV
+              CSV
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPng}
+              disabled={groups.length === 0}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-on-primary text-xs font-mono font-bold uppercase tracking-wider hover:brightness-110 disabled:opacity-40 transition-all cursor-pointer"
+            >
+              <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+              PNG Card
             </button>
           </div>
         </section>

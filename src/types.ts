@@ -6,6 +6,17 @@ export interface Contestant {
   id: string;
   name: string;
   weight?: number;
+  /** Temporarily excluded (e.g. absent student) without deleting from roster. */
+  absent?: boolean;
+  /** Marked eliminated in the current round when removeWinnerAfterDraw is enabled. */
+  eliminated?: boolean;
+}
+
+export interface PrizeItem {
+  id: string;
+  title: string;
+  quantity: number;
+  awardedCount: number;
 }
 
 export interface SavedRoster {
@@ -20,6 +31,8 @@ export interface GroupAssignment {
   name: string;
   members: string[];
   color: string;
+  /** Member names pinned to this group so re-shuffles keep them locked in place. */
+  pinnedMembers?: string[];
 }
 
 export interface PairRule {
@@ -33,6 +46,8 @@ export interface WinnerHistoryEntry {
   id: string;
   name: string;
   timestamp: number;
+  prize?: string;
+  receiptDigest?: string;
 }
 
 export interface NumberBatchEntry {
@@ -40,6 +55,7 @@ export interface NumberBatchEntry {
   batchNumber: number;
   timestamp: number;
   numbers: number[];
+  bonusNumber?: number;
   min: number;
   max: number;
 }
@@ -74,6 +90,7 @@ export interface PersistedWorkspaceV2 {
   version: 2;
   settings: Settings;
   contestants: Contestant[];
+  prizes: PrizeItem[];
   winnerHistory: WinnerHistoryEntry[];
   totalSpins: number;
   numberBatches: NumberBatchEntry[];

@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Maximize2,
   Settings as SettingsIcon,
+  Share2,
   Users,
   X,
 } from 'lucide-react';
@@ -19,6 +20,8 @@ import ShortcutsModal from './components/ui/ShortcutsModal';
 import DashboardView from './components/DashboardView';
 import SettingsDrawer from './components/SettingsDrawer';
 import { STORAGE_KEYS } from './storageKeys';
+import { buildShareUrl, parseShareHash } from './lib/shareLink';
+import { copyToClipboard } from './utils';
 
 const WheelView = lazy(() => import('./components/WheelView'));
 const NumberView = lazy(() => import('./components/NumberView'));
@@ -51,7 +54,12 @@ function AppContent() {
   const { workspace, dispatch, exportJson, importJson } = useWorkspace();
   const { notify } = useToast();
 
-  const [mode, setMode] = useState<AppMode>('dashboard');
+  const [mode, setMode] = useState<AppMode>(() => {
+    const shared = parseShareHash(window.location.hash);
+    if (shared?.contestants && shared.contestants.length > 0) return 'wheel';
+    if (shared?.groupRegistry) return 'group';
+    return 'dashboard';
+  });
   const [showSettings, setShowSettings] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
@@ -76,6 +84,29 @@ function AppContent() {
     },
     [dispatch, notify]
   );
+
+  // Load shared setup from URL hash (#s=...) on initial open (Maya — Event MC)
+  useEffect(() => {
+    const shared = parseShareHash(window.location.hash);
+    if (!shared) return;
+    dispatch({ type: 'LOAD_SHARED_SETUP', payload: shared });
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    notify('Loaded shared setup from link.', { tone: 'success' });
+  }, [dispatch, notify]);
+
+  const handleShareSetup = async () => {
+    const url = buildShareUrl(window.location.href, {
+      contestants: workspace.contestants,
+      prizes: workspace.prizes,
+      groupRegistry: workspace.groupDraft.registryText,
+      groupNames: workspace.groupDraft.groupNamesText,
+    });
+    if (await copyToClipboard(url)) {
+      notify('Shareable setup link copied — open on any projector or laptop.', { tone: 'success' });
+    } else {
+      notify('Could not copy link to clipboard.', { tone: 'error' });
+    }
+  };
 
   // Global keyboard shortcuts (1-4 navigation, F display mode, ? shortcuts)
   useEffect(() => {
@@ -271,6 +302,16 @@ function AppContent() {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
+              onClick={() => void handleShareSetup()}
+              className="h-9 px-2.5 rounded-md border border-white/[0.08] bg-surface-container hover:border-primary/40 text-on-surface-variant hover:text-primary transition-colors active:translate-y-[1px] cursor-pointer flex items-center gap-1.5 text-xs font-mono font-semibold"
+              title="Copy shareable setup link (#s=...)"
+              aria-label="Share setup link"
+            >
+              <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Share</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setShowShortcuts(true)}
               className="w-9 h-9 rounded-md border border-white/[0.08] bg-surface-container hover:border-primary/40 text-on-surface-variant hover:text-primary transition-colors active:translate-y-[1px] cursor-pointer flex items-center justify-center"
               title="Keyboard shortcuts (?)"
@@ -326,6 +367,7 @@ function AppContent() {
             <Suspense key="wheel" fallback={<ViewFallback />}>
               <WheelView
                 contestants={workspace.contestants}
+                prizes={workspace.prizes}
                 winnerHistory={workspace.winnerHistory}
                 totalSpins={workspace.totalSpins}
                 rosters={workspace.rosters}
@@ -337,26 +379,26 @@ function AppContent() {
                 onUpdateWeight={(id, weight) =>
                   dispatch({ type: 'UPDATE_CONTESTANT_WEIGHT', id, weight })
                 }
+                onToggleAbsent={(id) => dispatch({ type: 'TOGGLE_CONTESTANT_ABSENT', id })}
+                onRestoreEliminated={() => {
+                  dispatch({ type: 'RESTORE_ELIMINATED' });
+                  notify('Restored all drawn winners back onto the wheel.', { tone: 'success' });
+                }}
                 onDeleteContestant={(id) => dispatch({ type: 'DELETE_CONTESTANT', id })}
                 onClearContestants={requestClearContestants}
                 onReplaceContestants={(names, rosterName) => {
                   dispatch({ type: 'REPLACE_CONTESTANTS', names });
-                  notify(`Loaded roster "${rosterName}" onto the wheel.`, { tone: 'success' });
+                  notify(`Loaded "${rosterName}" onto the wheel.`, { tone: 'success' });
                 }}
+                onAddPrize={(title, quantity) => dispatch({ type: 'ADD_PRIZE', title, quantity })}
+                onDeletePrize={(id) => dispatch({ type: 'DELETE_PRIZE', id })}
+                onResetPrizes={() => dispatch({ type: 'RESET_PRIZE_PROGRESS' })}
                 onSaveRoster={(name, members) => {
                   dispatch({ type: 'SAVE_ROSTER', name, members });
                   notify(`Saved roster "${name}".`, { tone: 'success' });
                 }}
                 onDeleteRoster={(id) => dispatch({ type: 'DELETE_ROSTER', id })}
-                onRecordWin={(winnerId, winnerName, removeAfterDraw, activity) =>
-                  dispatch({
-                    type: 'RECORD_WHEEL_WIN',
-                    winnerId,
-                    winnerName,
-                    removeAfterDraw,
-                    activity,
-                  })
-                }
+                onRecordWin={(params) => dispatch({ type: 'RECORD_WHEEL_WIN', ...params })}
               />
             </Suspense>
           )}
@@ -388,6 +430,9 @@ function AppContent() {
                 settings={workspace.settings}
                 onSetGroups={(groups) => dispatch({ type: 'SET_GROUPS', groups })}
                 onUpdateDraft={(patch) => dispatch({ type: 'UPDATE_GROUP_DRAFT', patch })}
+                onTogglePinMember={(groupId, memberName) =>
+                  dispatch({ type: 'TOGGLE_PIN_GROUP_MEMBER', groupId, memberName })
+                }
                 onMoveMember={(fromGroupId, memberIndex, toGroupId) =>
                   dispatch({
                     type: 'MOVE_GROUP_MEMBER',

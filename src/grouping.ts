@@ -123,11 +123,86 @@ export function buildGroups(
   return bestPlan;
 }
 
-export function toAssignments(plans: readonly GroupPlan[], colors: readonly string[]): GroupAssignment[] {
+export function toAssignments(
+  plans: readonly GroupPlan[],
+  colors: readonly string[],
+  pinnedByGroupIndex: readonly (readonly string[])[] = []
+): GroupAssignment[] {
   return plans.map((plan, index) => ({
     id: generateId('group'),
     name: plan.name,
     members: plan.members,
     color: colors[index % colors.length],
+    pinnedMembers: pinnedByGroupIndex[index] ? [...pinnedByGroupIndex[index]] : [],
   }));
+}
+
+/**
+ * Re-organizes members into balanced groups while preserving any pinned members
+ * in their locked group slots (Priya — Facilitator persona).
+ */
+export function buildGroupsWithPins(
+  names: readonly string[],
+  strategy: GroupingStrategy,
+  value: number,
+  customNames: readonly string[] = [],
+  rules: readonly PairRule[] = [],
+  existingGroups: readonly GroupAssignment[] = []
+): { plans: GroupPlan[]; pinnedByGroup: string[][] } {
+  if (names.length === 0) return { plans: [], pinnedByGroup: [] };
+
+  const amount = Math.max(1, Math.floor(value));
+  const groupCount =
+    strategy === 'count' ? Math.min(amount, names.length) : Math.ceil(names.length / amount);
+
+  const availableCounts = new Map<string, number>();
+  names.forEach((n) => availableCounts.set(n, (availableCounts.get(n) ?? 0) + 1));
+
+  const pinnedByGroup: string[][] = Array.from({ length: groupCount }, () => []);
+  existingGroups.slice(0, groupCount).forEach((group, idx) => {
+    (group.pinnedMembers ?? []).forEach((pinnedName) => {
+      const rem = availableCounts.get(pinnedName) ?? 0;
+      if (rem > 0) {
+        pinnedByGroup[idx].push(pinnedName);
+        availableCounts.set(pinnedName, rem - 1);
+      }
+    });
+  });
+
+  const hasPins = pinnedByGroup.some((list) => list.length > 0);
+  if (!hasPins) {
+    return {
+      plans: buildGroups(names, strategy, value, customNames, rules),
+      pinnedByGroup,
+    };
+  }
+
+  // Remaining unpinned members
+  const unpinned: string[] = [];
+  availableCounts.forEach((count, member) => {
+    for (let i = 0; i < count; i++) unpinned.push(member);
+  });
+
+  const shuffledUnpinned = secureShuffle(unpinned);
+
+  const plans: GroupPlan[] = Array.from({ length: groupCount }, (_, index) => ({
+    name: customNames[index]?.trim() || existingGroups[index]?.name || `Group ${index + 1}`,
+    members: [...pinnedByGroup[index]],
+  }));
+
+  // Deal unpinned members into whichever group currently has the fewest members
+  for (const member of shuffledUnpinned) {
+    let targetIdx = 0;
+    for (let i = 1; i < plans.length; i++) {
+      if (plans[i].members.length < plans[targetIdx].members.length) {
+        targetIdx = i;
+      }
+    }
+    plans[targetIdx].members.push(member);
+  }
+
+  return {
+    plans: plans.filter((g) => g.members.length > 0),
+    pinnedByGroup,
+  };
 }
