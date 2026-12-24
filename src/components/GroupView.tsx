@@ -199,7 +199,7 @@ export default function GroupView({
             onDeleteRoster={onDeleteRoster}
           />
 
-          <div className="bg-surface-container rounded-xl p-6 md:p-7 shadow-xl border border-white/5 space-y-6">
+          <div className="studio-panel p-6 space-y-6">
             <div>
               <div className="flex items-center justify-between mb-2.5">
                 <label
@@ -410,9 +410,9 @@ export default function GroupView({
               <button
                 type="button"
                 onClick={handleOrganize}
-                className="w-full py-4 rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary font-bold text-base hover:brightness-105 active:scale-95 transition-all shadow-xl shadow-primary/15 flex items-center justify-center gap-2 cursor-pointer"
+                className="studio-btn-vermilion w-full py-3.5 text-sm uppercase tracking-wider flex items-center justify-center gap-2"
               >
-                <Shuffle className="w-5 h-5" aria-hidden="true" />
+                <Shuffle className="w-4 h-4" aria-hidden="true" />
                 Organize Teams
               </button>
             </div>
@@ -430,7 +430,7 @@ export default function GroupView({
               groups.map((group) => (
                 <div
                   key={group.id}
-                  className={`bg-surface-container-low rounded-xl p-6 border-l-4 ${group.color} border-t border-r border-b border-white/5 shadow-xl`}
+                  className={`studio-panel p-5 border-l-4 ${group.color}`}
                 >
                   <div className="flex justify-between items-center mb-5">
                     <h3

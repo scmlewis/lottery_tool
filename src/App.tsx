@@ -216,51 +216,97 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-on-surface font-sans pb-36 relative">
-      <header className="fixed top-0 w-full z-40 bg-[#131313]/90 backdrop-blur-md border-b border-white/5 flex justify-between items-center px-6 h-16 shadow-lg">
-        <button
-          type="button"
-          onClick={() => setMode('dashboard')}
-          className="text-xl font-bold tracking-tighter text-primary font-headline cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded px-1"
-        >
-          Lucky Draw
-        </button>
+    <div className="min-h-[100dvh] bg-background text-on-surface font-sans pb-24 md:pb-12 relative">
+      <header className="fixed top-0 w-full z-40 bg-[#0f0f10]/92 backdrop-blur-md border-b border-white/[0.08] h-16">
+        <div className="max-w-7xl mx-auto h-full px-5 flex justify-between items-center gap-4">
+          <button
+            type="button"
+            onClick={() => setMode('dashboard')}
+            className="flex items-center gap-2.5 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded px-1"
+          >
+            <span
+              className="w-2.5 h-2.5 rounded-full bg-secondary shadow-[0_0_8px_rgba(232,82,46,0.85)]"
+              aria-hidden="true"
+            />
+            <span className="text-base font-extrabold tracking-tight text-on-surface font-headline">
+              LUCKY DRAW
+            </span>
+            <span className="hidden sm:inline-block text-[10px] font-mono uppercase tracking-[0.18em] text-primary/90 bg-primary/10 border border-primary/25 px-1.5 py-0.5 rounded-sm">
+              STUDIO
+            </span>
+          </button>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowShortcuts(true)}
-            className="text-on-surface-variant hover:text-primary transition-colors active:scale-95 cursor-pointer flex items-center justify-center p-2 rounded-lg"
-            title="Keyboard shortcuts (?)"
-            aria-label="Keyboard shortcuts"
+          <nav
+            aria-label="Primary navigation"
+            className="hidden md:flex items-center gap-1 p-1 studio-well"
           >
-            <Keyboard className="w-5 h-5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={toggleDisplayMode}
-            className="text-primary hover:opacity-85 transition-opacity active:scale-95 cursor-pointer flex items-center justify-center p-2 rounded-lg"
-            title="Display Mode (F)"
-            aria-label="Toggle display mode"
-          >
-            <Maximize2 className="w-5 h-5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowSettings((prev) => !prev)}
-            className={`text-primary hover:opacity-85 transition-transform duration-300 active:scale-95 cursor-pointer flex items-center justify-center p-2 rounded-lg ${
-              showSettings ? 'rotate-45' : ''
-            }`}
-            aria-label="Settings"
-            aria-haspopup="dialog"
-            aria-expanded={showSettings}
-          >
-            <SettingsIcon className="w-5 h-5" aria-hidden="true" />
-          </button>
+            {NAV_ITEMS.map(({ mode: itemMode, label, Icon }, idx) => {
+              const active = mode === itemMode;
+              return (
+                <button
+                  key={itemMode}
+                  type="button"
+                  onClick={() => setMode(itemMode)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded text-xs font-semibold tracking-wide transition-all cursor-pointer ${
+                    active
+                      ? 'bg-primary text-on-primary shadow-sm'
+                      : 'text-on-surface-variant hover:text-on-surface hover:bg-white/[0.04]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{label}</span>
+                  <span
+                    className={`text-[10px] font-mono ${
+                      active ? 'text-on-primary/70' : 'text-on-surface-variant/45'
+                    }`}
+                  >
+                    {idx + 1}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowShortcuts(true)}
+              className="w-9 h-9 rounded-md border border-white/[0.08] bg-surface-container hover:border-primary/40 text-on-surface-variant hover:text-primary transition-colors active:translate-y-[1px] cursor-pointer flex items-center justify-center"
+              title="Keyboard shortcuts (?)"
+              aria-label="Keyboard shortcuts"
+            >
+              <Keyboard className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={toggleDisplayMode}
+              className="w-9 h-9 rounded-md border border-white/[0.08] bg-surface-container hover:border-primary/40 text-primary transition-colors active:translate-y-[1px] cursor-pointer flex items-center justify-center"
+              title="Display Mode (F)"
+              aria-label="Toggle display mode"
+            >
+              <Maximize2 className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSettings((prev) => !prev)}
+              className={`w-9 h-9 rounded-md border border-white/[0.08] bg-surface-container hover:border-primary/40 text-primary transition-all active:translate-y-[1px] cursor-pointer flex items-center justify-center ${
+                showSettings ? 'border-primary/60 bg-primary/10' : ''
+              }`}
+              aria-label="Settings"
+              aria-haspopup="dialog"
+              aria-expanded={showSettings}
+            >
+              <SettingsIcon
+                className={`w-4 h-4 transition-transform duration-300 ${showSettings ? 'rotate-45' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="pt-24 px-6 max-w-7xl mx-auto">
+      <main className="pt-20 md:pt-24 px-5 max-w-7xl mx-auto">
         <AnimatePresence mode="wait">
           {mode === 'dashboard' && (
             <DashboardView
@@ -364,8 +410,8 @@ function AppContent() {
       </main>
 
       <nav
-        aria-label="Main navigation"
-        className="fixed bottom-0 left-0 w-full flex justify-around items-center px-4 py-3.5 pb-6 bg-[#131313]/92 backdrop-blur-xl z-40 rounded-t-[2rem] shadow-[0_-10px_30px_rgba(0,0,0,0.6)] border-t border-white/5"
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 left-0 w-full flex justify-around items-center px-3 py-2.5 bg-[#0f0f10]/95 backdrop-blur-xl z-40 border-t border-white/[0.08]"
       >
         {NAV_ITEMS.map(({ mode: itemMode, label, Icon }) => {
           const active = mode === itemMode;
@@ -375,14 +421,14 @@ function AppContent() {
               type="button"
               onClick={() => setMode(itemMode)}
               aria-current={active ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center transition-all duration-200 cursor-pointer ${
+              className={`flex flex-col items-center justify-center px-3 py-1.5 rounded-md transition-all cursor-pointer ${
                 active
-                  ? 'bg-gradient-to-br from-[#f2ca50] to-[#d4af37] text-[#131313] rounded-full px-5 py-2 active:scale-95 shadow-md shadow-primary/15'
-                  : 'text-[#d0c5af] opacity-70 hover:text-[#f2ca50] hover:opacity-100 px-3 py-1'
+                  ? 'bg-primary text-on-primary'
+                  : 'text-on-surface-variant hover:text-primary'
               }`}
             >
-              <Icon className="w-5 h-5" aria-hidden="true" />
-              <span className="font-sans text-[11px] uppercase tracking-wider font-extrabold mt-0.5">
+              <Icon className="w-4 h-4" aria-hidden="true" />
+              <span className="font-mono text-[10px] uppercase tracking-wider font-bold mt-0.5">
                 {label}
               </span>
             </button>

@@ -212,10 +212,10 @@ export default function NumberView({
     >
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-4 space-y-6">
-          <div className="bg-surface-container p-6 md:p-7 rounded-xl shadow-xl border border-white/5 space-y-6">
+          <div className="studio-panel p-6 space-y-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-primary">Parameters</h2>
-              <span className="text-[10px] font-mono text-on-surface-variant/70">CSPRNG</span>
+              <h2 className="text-xs font-mono font-bold uppercase tracking-widest text-primary">Parameters</h2>
+              <span className="text-[10px] font-mono text-secondary bg-secondary/10 border border-secondary/25 px-1.5 py-0.5 rounded-sm">CSPRNG</span>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
@@ -365,9 +365,9 @@ export default function NumberView({
               type="button"
               onClick={handleDrawNumbers}
               disabled={!canDraw}
-              className="w-full py-4 bg-gradient-to-br from-primary to-primary-container hover:brightness-110 disabled:opacity-45 disabled:pointer-events-none text-on-primary font-bold rounded-xl active:scale-95 transition-all shadow-xl shadow-primary/15 flex items-center justify-center gap-2 cursor-pointer"
+              className="studio-btn-vermilion w-full py-3.5 disabled:opacity-45 disabled:pointer-events-none text-sm uppercase tracking-wider flex items-center justify-center gap-2"
             >
-              <Dices className="w-5 h-5" aria-hidden="true" />
+              <Dices className="w-4 h-4" aria-hidden="true" />
               {isDrawing
                 ? 'DRAWING...'
                 : odds === null && isRangeValid
@@ -376,7 +376,7 @@ export default function NumberView({
             </button>
           </div>
 
-          <div className="bg-surface-container-high p-7 rounded-xl relative overflow-hidden group border border-white/5 shadow-lg">
+          <div className="studio-panel p-6 relative overflow-hidden group">
             <div className="relative z-10 space-y-3.5">
               <div>
                 <p className="text-on-surface-variant/75 text-xs font-bold uppercase tracking-widest mb-1">
@@ -412,9 +412,9 @@ export default function NumberView({
           </div>
         </div>
 
-        <div className="lg:col-span-8 space-y-8">
-          <div className="bg-surface-container-low rounded-xl p-1 text-center border border-white/5 shadow-2xl">
-            <div className="py-12 px-5 rounded-[1.25rem] bg-[#131313] relative overflow-hidden">
+        <div className="lg:col-span-8 space-y-6">
+          <div className="studio-panel p-3 text-center">
+            <div className="studio-well py-12 px-5 relative overflow-hidden">
               <div
                 className="absolute inset-0 bg-gradient-to-tr from-primary/5 to-transparent pointer-events-none"
                 aria-hidden="true"

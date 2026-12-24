@@ -31,7 +31,7 @@ export default function RosterBar({
   };
 
   return (
-    <div className="bg-surface-container-low rounded-lg p-4 border border-white/5 space-y-3">
+    <div className="studio-panel p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-bold uppercase tracking-widest text-primary flex items-center gap-1.5">
           <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />

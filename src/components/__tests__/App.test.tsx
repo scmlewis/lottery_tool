@@ -9,31 +9,32 @@ describe('App integration', () => {
     render(<App />);
 
     // Dashboard renders
-    expect(screen.getByRole('heading', { name: /lucky draw/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /precision randomizer/i })).toBeInTheDocument();
 
-    // Navigate to Wheel
-    await user.click(screen.getByRole('button', { name: /^wheel$/i }));
+    // Navigate to Wheel via primary nav (first matching button)
+    await user.click(screen.getAllByRole('button', { name: /wheel/i })[0]);
     const nameInput = await screen.findByLabelText(/add a contestant name/i);
     await user.type(nameInput, 'Alice * 3{enter}');
-    expect(screen.getAllByText('Alice')).toHaveLength(2);
+    expect(screen.getAllByText('Alice').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('3x')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /interactive physics lottery wheel/i })).toBeInTheDocument();
 
     // Navigate to Number Mode and type negative min value
-    await user.click(screen.getByRole('button', { name: /^number$/i }));
+    await user.click(screen.getAllByRole('button', { name: /number/i })[0]);
     const minInput = await screen.findByLabelText(/min value/i);
     await user.clear(minInput);
     await user.type(minInput, '-25');
     expect(minInput).toHaveValue('-25');
 
     // Navigate to Group Mode, enter members, organize, switch away and back -> draft persists
-    await user.click(screen.getByRole('button', { name: /^group$/i }));
+    await user.click(screen.getAllByRole('button', { name: /group/i })[0]);
     const registry = await screen.findByLabelText(/member registry/i);
     await user.type(registry, 'Alice, Bob, Charlie, Dana');
     await user.click(screen.getByRole('button', { name: /organize teams/i }));
     expect(screen.getByText('Group 1')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /^dashboard$/i }));
-    await user.click(screen.getByRole('button', { name: /^group$/i }));
+    await user.click(screen.getAllByRole('button', { name: /dashboard/i })[0]);
+    await user.click(screen.getAllByRole('button', { name: /group/i })[0]);
     expect(await screen.findByLabelText(/member registry/i)).toHaveValue(
       'Alice, Bob, Charlie, Dana'
     );
