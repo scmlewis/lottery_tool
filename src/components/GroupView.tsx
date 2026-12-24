@@ -15,7 +15,6 @@ import {
   Shuffle,
   Trash2,
   Unlink,
-  Users,
 } from 'lucide-react';
 import {
   ActivityEntry,
@@ -433,12 +432,53 @@ export default function GroupView({
           </div>
         </section>
 
-        <section className="lg:col-span-7 space-y-6">
+        <section className="lg:col-span-7 studio-stage p-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-mono uppercase tracking-[0.16em] text-on-surface-variant">
+              Stage 03 // Team Board
+            </span>
+            <span className="studio-hint">
+              {parsedMembers.length > 0
+                ? `${parsedMembers.length} members → ${
+                    draft.strategy === 'count'
+                      ? Math.min(draft.strategyVal, parsedMembers.length)
+                      : Math.ceil(parsedMembers.length / Math.max(1, draft.strategyVal))
+                  } balanced groups`
+                : 'Paste names on left to preview split'}
+            </span>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {groups.length === 0 ? (
-              <div className="col-span-full p-12 text-center text-on-surface-variant/65 bg-surface-container-low rounded-xl border border-dashed border-outline-variant/20">
-                <Users className="w-10 h-10 mx-auto mb-3 opacity-50" aria-hidden="true" />
-                Add members and click Organize Teams to generate balanced groups
+              <div className="col-span-full space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 opacity-60 pointer-events-none" aria-hidden="true">
+                  {[
+                    { title: 'Group 1', color: 'border-primary', badge: 'PIN CAPTAIN ★' },
+                    { title: 'Group 2', color: 'border-secondary', badge: 'AUTO-BALANCED' },
+                  ].map((ghost) => (
+                    <div
+                      key={ghost.title}
+                      className={`studio-well p-4 border-l-4 ${ghost.color} border-dashed space-y-3`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-headline font-bold text-sm text-on-surface/80">{ghost.title}</span>
+                        <span className="text-[9px] font-mono text-primary/80">{ghost.badge}</span>
+                      </div>
+                      <div className="space-y-2">
+                        <div className="h-7 rounded bg-white/[0.04]" />
+                        <div className="h-7 rounded bg-white/[0.03]" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="studio-well p-5 text-center space-y-2">
+                  <p className="text-sm font-medium text-on-surface">
+                    Ready to organize your roster
+                  </p>
+                  <p className="text-xs font-mono text-on-surface-variant">
+                    1. Add members · 2. Click Organize Teams · 3. Pin captains &amp; export PNG/CSV
+                  </p>
+                </div>
               </div>
             ) : (
               groups.map((group) => (

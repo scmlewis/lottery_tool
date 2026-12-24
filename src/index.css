@@ -4,7 +4,86 @@
 
 @layer base {
   body {
-    @apply bg-background text-on-surface font-sans antialiased;
+    @apply bg-background text-on-surface font-sans antialiased selection:bg-primary/25 selection:text-primary;
+    background-color: #0b0b0d;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(240, 200, 80, 0.11), transparent 60%),
+      radial-gradient(ellipse 55% 40% at 92% 95%, rgba(232, 82, 46, 0.08), transparent 60%),
+      radial-gradient(ellipse 50% 45% at 8% 85%, rgba(240, 200, 80, 0.04), transparent 55%),
+      linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+    background-attachment: fixed;
+  }
+}
+
+@layer components {
+  /* Tier 1: Primary Focal Stage (Hero, Wheel Stage, Draw Tray, Team Board) */
+  .studio-stage {
+    @apply rounded-xl border border-primary/20 relative overflow-hidden;
+    background:
+      radial-gradient(ellipse 70% 55% at 50% 0%, rgba(240, 200, 80, 0.09), transparent 65%),
+      linear-gradient(180deg, #1b1b20 0%, #121215 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(240, 200, 80, 0.22),
+      0 24px 60px -18px rgba(0, 0, 0, 0.85);
+  }
+
+  /* Tier 2: Control Rack Panel */
+  .studio-panel {
+    @apply bg-[#17171b]/95 border border-white/[0.09] rounded-lg backdrop-blur-sm;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 14px 32px -14px rgba(0, 0, 0, 0.75);
+  }
+
+  /* Tier 3: Recessed dark instrument well for inputs, readouts, and logs */
+  .studio-well {
+    @apply bg-[#0c0c0e] border border-white/[0.07] rounded-md;
+    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.75);
+  }
+
+  /* Subtle keyboard / step hint pill */
+  .studio-hint {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary/10 border border-primary/25 text-[11px] font-mono text-primary/95;
+  }
+
+  /* Tactile physical push-button */
+  .studio-btn-primary {
+    @apply bg-gradient-to-b from-primary to-primary-container text-on-primary font-bold rounded-md transition-all cursor-pointer select-none;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 4px 0 #8d6d19,
+      0 12px 28px -6px rgba(240, 200, 80, 0.3);
+  }
+  .studio-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.07);
+  }
+  .studio-btn-primary:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      0 2px 0 #8d6d19,
+      0 4px 12px -4px rgba(240, 200, 80, 0.22);
+  }
+
+  /* Vermilion hardware actuator button */
+  .studio-btn-vermilion {
+    @apply bg-gradient-to-b from-secondary to-secondary-container text-on-secondary font-bold rounded-md transition-all cursor-pointer select-none;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.32),
+      0 4px 0 #8f2910,
+      0 12px 28px -6px rgba(232, 82, 46, 0.42);
+  }
+  .studio-btn-vermilion:hover:not(:disabled) {
+    filter: brightness(1.07);
+  }
+  .studio-btn-vermilion:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 2px 0 #8f2910,
+      0 4px 12px -4px rgba(232, 82, 46, 0.28);
   }
 }
 
@@ -14,14 +93,14 @@
     height: 6px;
   }
   .custom-scrollbar::-webkit-scrollbar-track {
-    background: #131313;
+    background: #0b0b0c;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #353534;
+    background: #2c2c30;
     border-radius: 9999px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #f2ca50;
+    background: #f0c850;
   }
 }
 
@@ -51,14 +130,15 @@ body.display-mode::after {
   bottom: 1.25rem;
   left: 50%;
   transform: translateX(-50%);
-  padding: 0.5rem 1rem;
-  border-radius: 9999px;
-  background: rgba(19, 19, 19, 0.88);
-  border: 1px solid rgba(242, 202, 80, 0.2);
-  color: #d0c5af;
+  padding: 0.45rem 0.9rem;
+  border-radius: 6px;
+  background: rgba(15, 15, 16, 0.92);
+  border: 1px solid rgba(240, 200, 80, 0.28);
+  color: #eceae6;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   pointer-events: none;
   z-index: 60;

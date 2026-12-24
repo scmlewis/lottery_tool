@@ -484,23 +484,51 @@ export default function NumberView({
         </div>
 
         <div className="lg:col-span-8 space-y-6">
-          <div className="studio-panel p-3 text-center">
+          <div className="studio-stage p-6 md:p-8 text-center">
+            <div
+              className="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-80 h-48 rounded-full bg-primary/12 blur-[70px]"
+              aria-hidden="true"
+            />
+            <div className="flex items-center justify-between gap-2 mb-6 relative z-10">
+              <span className="text-[11px] font-mono uppercase tracking-[0.16em] text-on-surface-variant">
+                Stage 02 // Draw Tray
+              </span>
+              <span className="studio-hint">
+                {odds ? `${odds.k} ball${odds.k === 1 ? '' : 's'}${bonusEnabled ? ' + 1 Bonus' : ''} · Pool ${odds.n.toLocaleString()}` : 'Adjust range'}
+              </span>
+            </div>
+
             <div className="studio-well py-12 px-5 relative overflow-hidden">
               <div
-                className="absolute inset-0 bg-gradient-to-tr from-primary/5 to-transparent pointer-events-none"
-                aria-hidden="true"
-              />
-              <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-on-surface-variant/65 mb-10 relative z-10">
-                Latest Draw Result
-              </h2>
-
-              <div
                 aria-live="polite"
-                className="flex flex-wrap justify-center gap-4 md:gap-5 relative z-10 min-h-[104px] items-center"
+                className="flex flex-wrap justify-center gap-4 md:gap-5 relative z-10 min-h-[112px] items-center"
               >
                 {latestDraw.length === 0 ? (
-                  <div className="text-on-surface-variant/65 text-sm">
-                    Set range and quantity, then press Draw Numbers (or Space)
+                  <div className="space-y-5 w-full">
+                    <div className="flex flex-wrap justify-center gap-3.5 items-center" aria-hidden="true">
+                      {Array.from({ length: Math.min(quantity, 10) }).map((_, idx) => (
+                        <div
+                          key={idx}
+                          className="w-16 h-16 md:w-20 md:h-20 rounded-full border border-dashed border-primary/30 bg-surface-container/60 flex items-center justify-center font-mono text-xs text-primary/45 shadow-inner"
+                        >
+                          {String(idx + 1).padStart(2, '0')}
+                        </div>
+                      ))}
+                      {quantity > 10 && (
+                        <div className="px-3 h-16 rounded-full border border-dashed border-primary/30 bg-surface-container/60 flex items-center justify-center font-mono text-xs text-primary/60">
+                          +{quantity - 10} more
+                        </div>
+                      )}
+                      {bonusEnabled && (
+                        <div className="w-16 h-16 md:w-20 md:h-20 rounded-full border border-dashed border-secondary/55 bg-secondary/10 flex flex-col items-center justify-center font-mono text-[10px] text-secondary/80 shadow-inner">
+                          <span>BONUS</span>
+                        </div>
+                      )}
+                    </div>
+                    <p className="text-on-surface-variant/80 text-xs font-mono">
+                      Ready to fill {quantity} slot{quantity === 1 ? '' : 's'}
+                      {bonusEnabled ? ' + 1 Bonus Ball' : ''} — click <strong className="text-primary">Draw Numbers</strong> or press <kbd className="px-1.5 py-0.5 rounded bg-surface-container border border-white/10 text-primary">Space</kbd>
+                    </p>
                   </div>
                 ) : (
                   latestDraw.map((num, i) => {

@@ -730,13 +730,41 @@ export default function WheelView({
         </div>
       </section>
 
-      {/* Right Precision Physics Stage */}
-      <section className="lg:col-span-8 order-first lg:order-none studio-panel p-6 md:p-8 flex flex-col items-center justify-between relative wheel-stage min-h-[600px]">
+      {/* Right Precision Physics Stage (Tier 1 Focal Surface) */}
+      <section className="lg:col-span-8 order-first lg:order-none studio-stage p-6 md:p-8 flex flex-col items-center justify-between wheel-stage min-h-[620px]">
+        <div
+          className={`pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] rounded-full blur-[110px] transition-all duration-700 ${
+            isSpinning ? 'bg-secondary/20 scale-110' : 'bg-primary/10 scale-100'
+          }`}
+          aria-hidden="true"
+        />
         <div className="sr-only" aria-live="assertive">
           {pendingOutcome ? `Winner selected: ${pendingOutcome.segment.name}` : ''}
         </div>
 
-        <div className="w-full space-y-3 mb-4">
+        <div className="w-full space-y-3 mb-4 relative z-10">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-mono uppercase tracking-[0.16em] text-on-surface-variant">
+              Stage 01 // Physics Wheel
+            </span>
+            {segments.length === 0 ? (
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-primary bg-primary/10 border border-primary/30 px-2.5 py-0.5 rounded-sm">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                Step 1: Add entries on left
+              </span>
+            ) : isSpinning ? (
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-secondary bg-secondary/15 border border-secondary/35 px-2.5 py-0.5 rounded-sm">
+                <span className="w-1.5 h-1.5 rounded-full bg-secondary animate-ping" />
+                In Motion
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 rounded-sm">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                Ready · {segments.length} on wheel
+              </span>
+            )}
+          </div>
+
           {activePrize && (
             <div className="studio-well border-primary/35 px-4 py-2.5 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
@@ -852,7 +880,7 @@ export default function WheelView({
           )}
         </AnimatePresence>
 
-        <div className="w-full flex flex-col items-center justify-center my-2">
+        <div className="w-full flex flex-col items-center justify-center my-2 relative z-10">
           <PhysicsWheelCanvas
             ref={wheelRef}
             segments={segments}
@@ -863,6 +891,12 @@ export default function WheelView({
             onTelemetry={handleTelemetry}
             onSpinComplete={handleSpinComplete}
           />
+          {!isSpinning && !pendingOutcome && segments.length > 0 && (
+            <div className="mt-2 studio-hint pointer-events-none">
+              <Hand className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Drag &amp; flick rim to spin manually, or press Space</span>
+            </div>
+          )}
         </div>
 
         <div className="w-full space-y-5 pt-4 border-t border-white/[0.06]">
