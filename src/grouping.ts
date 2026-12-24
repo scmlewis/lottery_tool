@@ -1,4 +1,5 @@
-import { GroupAssignment } from './types';
+import { GroupAssignment, PairRule } from './types';
+import { generateId, secureShuffle } from './lib/random';
 
 export type GroupingStrategy = 'count' | 'size';
 
@@ -14,32 +15,55 @@ export function parseNames(text: string): string[] {
     .filter((name) => name.length > 0);
 }
 
-export function shuffle<T>(items: T[]): T[] {
-  const shuffled = [...items];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled;
+/**
+ * Parses weighted lines for Wheel Mode, supporting `Name * 3` or `Name x3` syntax.
+ */
+export function parseWeightedNames(text: string): Array<{ name: string; weight: number }> {
+  return parseNames(text).map((entry) => {
+    const match = entry.match(/^(.*?)\s*[*x×]\s*(\d+)$/i);
+    if (match && match[1].trim().length > 0) {
+      const weight = Math.max(1, Math.min(100, parseInt(match[2], 10)));
+      return { name: match[1].trim(), weight };
+    }
+    return { name: entry, weight: 1 };
+  });
 }
 
-/**
- * Splits names into groups.
- * - `count`: exactly K groups, dealt round-robin (sizes differ by at most one).
- * - `size`: ceil(n / N) groups with sizes balanced to differ by at most one, so no group
- *   exceeds N and nobody is stranded alone in a remainder group.
- */
-export function buildGroups(
-  names: string[],
+export function shuffle<T>(items: readonly T[]): T[] {
+  return secureShuffle(items);
+}
+
+function scoreViolations(groups: readonly GroupPlan[], rules: readonly PairRule[]): number {
+  if (rules.length === 0) return 0;
+  const memberToGroup = new Map<string, number>();
+  groups.forEach((g, idx) => {
+    g.members.forEach((m) => memberToGroup.set(m.toLowerCase(), idx));
+  });
+
+  let violations = 0;
+  for (const rule of rules) {
+    const ga = memberToGroup.get(rule.a.trim().toLowerCase());
+    const gb = memberToGroup.get(rule.b.trim().toLowerCase());
+    if (ga === undefined || gb === undefined) continue;
+    if (rule.type === 'apart' && ga === gb) violations++;
+    if (rule.type === 'together' && ga !== gb) violations++;
+  }
+  return violations;
+}
+
+function splitOnce(
+  orderedNames: readonly string[],
   strategy: GroupingStrategy,
   value: number,
-  customNames: string[] = []
+  customNames: readonly string[]
 ): GroupPlan[] {
-  if (names.length === 0) return [];
+  if (orderedNames.length === 0) return [];
 
   const amount = Math.max(1, Math.floor(value));
   const groupCount =
-    strategy === 'count' ? Math.min(amount, names.length) : Math.ceil(names.length / amount);
+    strategy === 'count'
+      ? Math.min(amount, orderedNames.length)
+      : Math.ceil(orderedNames.length / amount);
 
   const groups: GroupPlan[] = Array.from({ length: groupCount }, (_, index) => ({
     name: customNames[index]?.trim() || `Group ${index + 1}`,
@@ -47,16 +71,16 @@ export function buildGroups(
   }));
 
   if (strategy === 'size') {
-    const base = Math.floor(names.length / groupCount);
-    const extra = names.length % groupCount;
+    const base = Math.floor(orderedNames.length / groupCount);
+    const extra = orderedNames.length % groupCount;
     let cursor = 0;
     groups.forEach((group, index) => {
       const size = base + (index < extra ? 1 : 0);
-      group.members = names.slice(cursor, cursor + size);
+      group.members = orderedNames.slice(cursor, cursor + size);
       cursor += size;
     });
   } else {
-    names.forEach((name, index) => {
+    orderedNames.forEach((name, index) => {
       groups[index % groupCount].members.push(name);
     });
   }
@@ -64,9 +88,44 @@ export function buildGroups(
   return groups.filter((group) => group.members.length > 0);
 }
 
-export function toAssignments(plans: GroupPlan[], colors: string[]): GroupAssignment[] {
+/**
+ * Splits names into balanced groups, optionally trying multiple shuffles to satisfy
+ * keep-apart and keep-together pair rules.
+ */
+export function buildGroups(
+  names: readonly string[],
+  strategy: GroupingStrategy,
+  value: number,
+  customNames: readonly string[] = [],
+  rules: readonly PairRule[] = []
+): GroupPlan[] {
+  if (names.length === 0) return [];
+
+  const activeRules = rules.filter((r) => r.a.trim() && r.b.trim() && r.a.trim().toLowerCase() !== r.b.trim().toLowerCase());
+  if (activeRules.length === 0) {
+    return splitOnce(names, strategy, value, customNames);
+  }
+
+  let bestPlan = splitOnce(names, strategy, value, customNames);
+  let bestScore = scoreViolations(bestPlan, activeRules);
+  if (bestScore === 0) return bestPlan;
+
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const candidate = splitOnce(secureShuffle(names), strategy, value, customNames);
+    const score = scoreViolations(candidate, activeRules);
+    if (score < bestScore) {
+      bestPlan = candidate;
+      bestScore = score;
+      if (bestScore === 0) break;
+    }
+  }
+
+  return bestPlan;
+}
+
+export function toAssignments(plans: readonly GroupPlan[], colors: readonly string[]): GroupAssignment[] {
   return plans.map((plan, index) => ({
-    id: `group-assign-${index}-${Date.now()}`,
+    id: generateId('group'),
     name: plan.name,
     members: plan.members,
     color: colors[index % colors.length],

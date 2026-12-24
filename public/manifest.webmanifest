@@ -1,0 +1,17 @@
+{
+  "name": "Lucky Draw — Premium Randomizer Workspace",
+  "short_name": "Lucky Draw",
+  "description": "Spin a lucky wheel, draw cryptographically fair numbers, and organize balanced groups offline.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#131313",
+  "theme_color": "#131313",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

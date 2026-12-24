@@ -4,7 +4,7 @@
 
 @layer base {
   body {
-    @apply bg-background text-on-surface font-sans;
+    @apply bg-background text-on-surface font-sans antialiased;
   }
 }
 
@@ -25,45 +25,20 @@
   }
 }
 
-.confetti-container {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 9999;
-  overflow: hidden;
-}
-
-.confetti-piece {
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  background: var(--confetti-color);
-  left: var(--confetti-left);
-  top: -10px;
-  border-radius: 2px;
-  animation: confetti-fall var(--confetti-duration) var(--confetti-delay) linear forwards;
-  transform: rotate(var(--confetti-rotate));
-}
-
-@keyframes confetti-fall {
-  0% {
-    transform: translateY(0) translateX(0) rotate(0deg);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(100vh) translateX(var(--confetti-x)) rotate(720deg);
-    opacity: 0;
-  }
-}
-
 .cursor-hidden {
   cursor: none !important;
 }
 
-/* Display mode (projector view): hide app chrome, leave only the active view. */
+/* Display / Projector Mode: hide app chrome & wheel sidebar, spotlight the stage. */
 body.display-mode header,
-body.display-mode nav {
+body.display-mode nav,
+body.display-mode .wheel-sidebar {
   display: none !important;
+}
+
+body.display-mode .wheel-stage {
+  grid-column: 1 / -1 !important;
+  min-height: 85vh !important;
 }
 
 body.display-mode main {
@@ -71,14 +46,15 @@ body.display-mode main {
 }
 
 body.display-mode::after {
-  content: 'Press Esc to exit';
+  content: 'Press Esc to exit Display Mode';
   position: fixed;
   bottom: 1.25rem;
   left: 50%;
   transform: translateX(-50%);
   padding: 0.5rem 1rem;
   border-radius: 9999px;
-  background: rgba(19, 19, 19, 0.85);
+  background: rgba(19, 19, 19, 0.88);
+  border: 1px solid rgba(242, 202, 80, 0.2);
   color: #d0c5af;
   font-size: 11px;
   font-weight: 700;
@@ -90,17 +66,19 @@ body.display-mode::after {
 }
 
 @keyframes display-hint {
-  0%, 70% { opacity: 1; }
-  100% { opacity: 0; }
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .confetti-piece {
-    animation: none !important;
-    display: none !important;
-  }
-  
-  * {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

@@ -1,4 +1,6 @@
 export const STORAGE_KEYS = {
+  workspaceV2: 'lucky_draw_workspace_v2',
+  // Legacy v1 keys kept for one-time migration & clean reset
   settings: 'app_settings',
   contestants: 'lucky_draw_contestants',
   winnerHistory: 'lucky_draw_winner_history',

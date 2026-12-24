@@ -1,79 +1,100 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { state } from '../state';
 
-export function useDisplayMode() {
+interface UseDisplayModeOptions {
+  /** When true, pressing Escape is handled by a higher-priority overlay (e.g. SettingsDrawer). */
+  suspendEscape?: boolean;
+}
+
+export function useDisplayMode({ suspendEscape = false }: UseDisplayModeOptions = {}) {
   const [isDisplayMode, setIsDisplayMode] = useState(false);
-
-  const enterDisplayMode = useCallback(() => {
-    state.displayMode = true;
-    setIsDisplayMode(true);
-    document.body.classList.add('display-mode');
-
-    if (document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen().catch(() => {});
-    }
-
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-    document.addEventListener('keydown', onDisplayKeydown);
-    document.addEventListener('mousemove', resetCursorTimeout);
-    resetCursorTimeout();
-  }, []);
-
-  const exitDisplayMode = useCallback(() => {
-    state.displayMode = false;
-    setIsDisplayMode(false);
-    document.body.classList.remove('display-mode');
-    showCursor();
-
-    if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(() => {});
-    }
-
-    document.removeEventListener('fullscreenchange', onFullscreenChange);
-    document.removeEventListener('keydown', onDisplayKeydown);
-    document.removeEventListener('mousemove', resetCursorTimeout);
-  }, []);
-
-  const toggleDisplayMode = useCallback(() => {
-    if (state.displayMode) {
-      exitDisplayMode();
-    } else {
-      enterDisplayMode();
-    }
-  }, [enterDisplayMode, exitDisplayMode]);
-
-  const onFullscreenChange = useCallback(() => {
-    if (!document.fullscreenElement && state.displayMode) {
-      exitDisplayMode();
-    }
-  }, [exitDisplayMode]);
-
-  const onDisplayKeydown = useCallback((e: KeyboardEvent) => {
-    if (e.key === 'Escape' && state.displayMode) {
-      e.preventDefault();
-      exitDisplayMode();
-    }
-  }, [exitDisplayMode]);
-
   const cursorTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const resetCursorTimeout = useCallback(() => {
-    showCursor();
-    if (cursorTimeoutRef.current) clearTimeout(cursorTimeoutRef.current);
-    if (state.displayMode) {
-      cursorTimeoutRef.current = setTimeout(() => {
-        if (state.displayMode) document.body.classList.add('cursor-hidden');
-      }, 3000);
-    }
-  }, []);
 
   const showCursor = useCallback(() => {
     document.body.classList.remove('cursor-hidden');
   }, []);
 
+  const exitDisplayMode = useCallback(() => {
+    setIsDisplayMode(false);
+    document.body.classList.remove('display-mode');
+    showCursor();
+    if (cursorTimeoutRef.current) {
+      clearTimeout(cursorTimeoutRef.current);
+      cursorTimeoutRef.current = null;
+    }
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  }, [showCursor]);
+
+  const enterDisplayMode = useCallback(() => {
+    setIsDisplayMode(true);
+    document.body.classList.add('display-mode');
+    if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }, []);
+
+  const toggleDisplayMode = useCallback(() => {
+    setIsDisplayMode((prev) => {
+      if (prev) {
+        document.body.classList.remove('display-mode');
+        showCursor();
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+        return false;
+      }
+      document.body.classList.add('display-mode');
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+      return true;
+    });
+  }, [showCursor]);
+
+  useEffect(() => {
+    if (!isDisplayMode) return;
+
+    const resetCursorTimeout = () => {
+      showCursor();
+      if (cursorTimeoutRef.current) clearTimeout(cursorTimeoutRef.current);
+      cursorTimeoutRef.current = setTimeout(() => {
+        document.body.classList.add('cursor-hidden');
+      }, 3000);
+    };
+
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement) {
+        exitDisplayMode();
+      }
+    };
+
+    const onKeydown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !suspendEscape) {
+        e.preventDefault();
+        exitDisplayMode();
+      }
+    };
+
+    resetCursorTimeout();
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('keydown', onKeydown);
+    document.addEventListener('mousemove', resetCursorTimeout);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      document.removeEventListener('keydown', onKeydown);
+      document.removeEventListener('mousemove', resetCursorTimeout);
+      if (cursorTimeoutRef.current) {
+        clearTimeout(cursorTimeoutRef.current);
+        cursorTimeoutRef.current = null;
+      }
+    };
+  }, [isDisplayMode, suspendEscape, exitDisplayMode, showCursor]);
+
   useEffect(() => {
     return () => {
-      if (cursorTimeoutRef.current) clearTimeout(cursorTimeoutRef.current);
+      document.body.classList.remove('display-mode', 'cursor-hidden');
     };
   }, []);
 

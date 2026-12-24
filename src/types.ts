@@ -1,8 +1,18 @@
 export type AppMode = 'dashboard' | 'wheel' | 'number' | 'group';
 
+export type WheelTheme = 'obsidian' | 'carnival' | 'contrast';
+
 export interface Contestant {
   id: string;
   name: string;
+  weight?: number;
+}
+
+export interface SavedRoster {
+  id: string;
+  name: string;
+  members: string[];
+  updatedAt: number;
 }
 
 export interface GroupAssignment {
@@ -10,6 +20,13 @@ export interface GroupAssignment {
   name: string;
   members: string[];
   color: string;
+}
+
+export interface PairRule {
+  id: string;
+  a: string;
+  b: string;
+  type: 'apart' | 'together';
 }
 
 export interface WinnerHistoryEntry {
@@ -34,7 +51,6 @@ export interface ActivityEntry {
   title: string;
   subtitle: string;
   type: ActivityType;
-  code: string;
   timestamp: number;
 }
 
@@ -43,8 +59,27 @@ export interface Settings {
   soundEnabled: boolean;
   confettiEnabled: boolean;
   autoAdvanceSeconds: number;
+  wheelTheme: WheelTheme;
 }
 
-export interface AppState {
-  displayMode: boolean;
+export interface GroupDraftState {
+  registryText: string;
+  groupNamesText: string;
+  strategy: 'count' | 'size';
+  strategyVal: number;
+  rules: PairRule[];
+}
+
+export interface PersistedWorkspaceV2 {
+  version: 2;
+  settings: Settings;
+  contestants: Contestant[];
+  winnerHistory: WinnerHistoryEntry[];
+  totalSpins: number;
+  numberBatches: NumberBatchEntry[];
+  drawnNumbers: number[];
+  groups: GroupAssignment[];
+  groupDraft: GroupDraftState;
+  rosters: SavedRoster[];
+  activities: ActivityEntry[];
 }

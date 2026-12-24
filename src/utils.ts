@@ -1,8 +1,5 @@
 import { ActivityEntry, ActivityType } from './types';
-
-export function generateRandomCode(): string {
-  return '#' + Math.floor(1000 + Math.random() * 9000);
-}
+import { generateId } from './lib/random';
 
 export function createActivity(
   type: ActivityType,
@@ -10,11 +7,10 @@ export function createActivity(
   subtitle: string
 ): ActivityEntry {
   return {
-    id: 'act-' + Date.now(),
+    id: generateId('act'),
     title,
     subtitle,
     type,
-    code: generateRandomCode(),
     timestamp: Date.now(),
   };
 }
@@ -27,4 +23,12 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
 }

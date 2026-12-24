@@ -1,11 +1,35 @@
-import { useState } from 'react';
-import { motion } from 'motion/react';
-import { GroupAssignment, ActivityEntry } from '../types';
-import { createActivity, copyToClipboard } from '../utils';
+import { useMemo, useState } from 'react';
+import { m } from 'motion/react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Download,
+  FileText,
+  Link2,
+  Plus,
+  Shuffle,
+  Trash2,
+  Unlink,
+  Users,
+} from 'lucide-react';
+import {
+  ActivityEntry,
+  Contestant,
+  GroupAssignment,
+  GroupDraftState,
+  PairRule,
+  SavedRoster,
+  Settings,
+} from '../types';
+import { copyToClipboard, createActivity } from '../utils';
 import { buildGroups, parseNames, shuffle, toAssignments } from '../grouping';
-import { usePersistedState } from '../hooks/usePersistedState';
+import { downloadCsv } from '../lib/csv';
+import { generateId } from '../lib/random';
 import { useTransientFlag } from '../hooks/useTransientFlag';
-import { STORAGE_KEYS } from '../storageKeys';
+import { useSoundEffects } from '../hooks/useSoundEffects';
+import RosterBar from './ui/RosterBar';
 
 const ACCENT_COLORS = [
   'border-primary',
@@ -18,62 +42,127 @@ const ACCENT_COLORS = [
   'border-amber-500',
 ];
 
-function escapeCsv(value: string): string {
-  return `"${value.replace(/"/g, '""')}"`;
-}
-
 interface GroupViewProps {
+  groups: GroupAssignment[];
+  draft: GroupDraftState;
+  rosters: SavedRoster[];
+  wheelContestants: Contestant[];
+  settings: Settings;
+  onSetGroups: (groups: GroupAssignment[]) => void;
+  onUpdateDraft: (patch: Partial<GroupDraftState>) => void;
+  onMoveMember: (fromGroupId: string, memberIndex: number, toGroupId: string) => void;
+  onSaveRoster: (name: string, members: string[]) => void;
+  onDeleteRoster: (id: string) => void;
   onAddActivity: (activity: ActivityEntry) => void;
+  onNotify: (message: string, tone?: 'info' | 'success' | 'error') => void;
 }
 
-export default function GroupView({ onAddActivity }: GroupViewProps) {
-  const [registryText, setRegistryText] = useState('');
-  const [groupNamesText, setGroupNamesText] = useState('');
-  const [strategy, setStrategy] = useState<'count' | 'size'>('count');
-  const [strategyVal, setStrategyVal] = useState(4);
-  const [groups, setGroups] = usePersistedState<GroupAssignment[]>(STORAGE_KEYS.groups, []);
+export default function GroupView({
+  groups,
+  draft,
+  rosters,
+  wheelContestants,
+  settings,
+  onSetGroups,
+  onUpdateDraft,
+  onMoveMember,
+  onSaveRoster,
+  onDeleteRoster,
+  onAddActivity,
+  onNotify,
+}: GroupViewProps) {
+  const [showRules, setShowRules] = useState(draft.rules.length > 0);
+  const [ruleA, setRuleA] = useState('');
+  const [ruleB, setRuleB] = useState('');
+  const [ruleType, setRuleType] = useState<'apart' | 'together'>('apart');
   const [copied, markCopied] = useTransientFlag();
+  const [copiedMd, markCopiedMd] = useTransientFlag();
+
+  const { playShuffle } = useSoundEffects({ soundEnabled: settings.soundEnabled });
+
+  const parsedMembers = useMemo(() => parseNames(draft.registryText), [draft.registryText]);
 
   const handleOrganize = () => {
-    const names = parseNames(registryText);
-
-    if (names.length === 0) {
-      alert('Please enter at least one member name.');
+    if (parsedMembers.length === 0) {
+      onNotify('Enter at least one member name before organizing.', 'error');
       return;
     }
 
-    const customNames = parseNames(groupNamesText);
-    const plans = buildGroups(shuffle(names), strategy, strategyVal, customNames);
+    const customNames = parseNames(draft.groupNamesText);
+    const plans = buildGroups(
+      shuffle(parsedMembers),
+      draft.strategy,
+      draft.strategyVal,
+      customNames,
+      draft.rules
+    );
     const newGroups = toAssignments(plans, ACCENT_COLORS);
-    setGroups(newGroups);
+    onSetGroups(newGroups);
+    playShuffle();
+    onAddActivity(
+      createActivity('group', `Organized ${parsedMembers.length} into ${newGroups.length} groups`, 'Group Mode')
+    );
+  };
 
-    onAddActivity(createActivity('group', `Organized ${newGroups.length} groups`, 'Group Mode'));
+  const handleAddRule = () => {
+    const a = ruleA.trim();
+    const b = ruleB.trim();
+    if (!a || !b || a.toLowerCase() === b.toLowerCase()) {
+      onNotify('Choose two different member names for a rule.', 'error');
+      return;
+    }
+    const nextRule: PairRule = { id: generateId('rule'), a, b, type: ruleType };
+    onUpdateDraft({ rules: [...draft.rules, nextRule] });
+    setRuleA('');
+    setRuleB('');
+  };
+
+  const handleDeleteRule = (id: string) => {
+    onUpdateDraft({ rules: draft.rules.filter((r) => r.id !== id) });
+  };
+
+  const handleImportFromWheel = () => {
+    if (wheelContestants.length === 0) return;
+    const names = wheelContestants.map((c) => c.name);
+    onUpdateDraft({ registryText: names.join('\n') });
+    onNotify(`Imported ${names.length} names from Wheel Mode.`, 'success');
+  };
+
+  const handleLoadRoster = (members: string[], rosterName: string) => {
+    onUpdateDraft({ registryText: members.join('\n') });
+    onNotify(`Loaded roster "${rosterName}" (${members.length} members).`, 'success');
   };
 
   const handleCopyLists = async () => {
     if (groups.length === 0) return;
     const text = groups
-      .map((g) => `${g.name} (${g.members.length} members):\n` + g.members.map((m) => ` - ${m}`).join('\n'))
+      .map(
+        (g) =>
+          `${g.name} (${g.members.length} members):\n` +
+          g.members.map((m) => ` - ${m}`).join('\n')
+      )
       .join('\n\n');
     if (await copyToClipboard(text)) markCopied();
   };
 
+  const handleCopyMarkdown = async () => {
+    if (groups.length === 0) return;
+    const md = groups
+      .map(
+        (g) =>
+          `### ${g.name} (${g.members.length})\n` + g.members.map((m) => `- ${m}`).join('\n')
+      )
+      .join('\n\n');
+    if (await copyToClipboard(md)) markCopiedMd();
+  };
+
   const handleExportCSV = () => {
     if (groups.length === 0) return;
-    const rows = [['Group', 'Member']];
+    const rows: string[][] = [['Group', 'Member']];
     groups.forEach((g) => {
-      g.members.forEach((m) => {
-        rows.push([g.name, m]);
-      });
+      g.members.forEach((m) => rows.push([g.name, m]));
     });
-    const csv = rows.map((row) => row.map(escapeCsv).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'groups.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv('groups.csv', rows);
   };
 
   const getInitials = (name: string) => {
@@ -84,64 +173,200 @@ export default function GroupView({ onAddActivity }: GroupViewProps) {
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
+    <m.div
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -15 }}
-      transition={{ duration: 0.5, ease: 'easeOut' }}
-      className="space-y-12"
+      exit={{ opacity: 0, y: -12 }}
+      transition={{ duration: 0.35, ease: 'easeOut' }}
+      className="space-y-10"
     >
-      <div className="mb-12">
-        <h2 className="text-4xl md:text-5xl font-extrabold tracking-tight text-primary mb-2 font-headline">Group Mode</h2>
-        <p className="text-on-surface-variant max-w-md text-sm md:text-base leading-relaxed">
-          Add members, choose how to split them, then organize.
+      <div>
+        <h2 className="text-4xl md:text-5xl font-extrabold tracking-tight text-primary mb-2 font-headline">
+          Group Mode
+        </h2>
+        <p className="text-on-surface-variant max-w-lg text-sm md:text-base leading-relaxed">
+          Add members, optionally set keep-apart or keep-together rules, then organize into balanced teams.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <section className="lg:col-span-5 space-y-8">
-          <div className="bg-surface-container rounded-lg p-8 shadow-xl border border-white/5">
-            <label className="block text-xs font-bold tracking-widest text-primary uppercase mb-4 font-label">Member Registry</label>
-            <textarea
-              value={registryText}
-              onChange={(e) => setRegistryText(e.target.value)}
-              className="w-full bg-surface-container-lowest border border-outline-variant/10 rounded-md p-4 text-on-surface focus:ring-1 focus:ring-primary/40 focus:border-primary/40 min-h-[170px] placeholder:text-on-surface-variant/60 resize-none outline-none text-sm transition-all custom-scrollbar"
-              placeholder="Enter names separated by commas or lines..."
-            ></textarea>
+        <section className="lg:col-span-5 space-y-6">
+          <RosterBar
+            rosters={rosters}
+            currentMembers={parsedMembers}
+            onLoadRoster={handleLoadRoster}
+            onSaveRoster={onSaveRoster}
+            onDeleteRoster={onDeleteRoster}
+          />
 
-            <div className="mt-6">
-              <label className="block text-xs font-bold tracking-widest text-primary uppercase mb-3 font-label">Group Names (optional)</label>
+          <div className="bg-surface-container rounded-xl p-6 md:p-7 shadow-xl border border-white/5 space-y-6">
+            <div>
+              <div className="flex items-center justify-between mb-2.5">
+                <label
+                  htmlFor="group-registry"
+                  className="block text-xs font-bold tracking-widest text-primary uppercase font-label"
+                >
+                  Member Registry ({parsedMembers.length})
+                </label>
+                {wheelContestants.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleImportFromWheel}
+                    className="text-[11px] font-bold uppercase tracking-wider text-primary hover:brightness-110 cursor-pointer"
+                  >
+                    Import from Wheel ({wheelContestants.length})
+                  </button>
+                )}
+              </div>
               <textarea
-                value={groupNamesText}
-                onChange={(e) => setGroupNamesText(e.target.value)}
-                className="w-full bg-surface-container-lowest border border-outline-variant/10 rounded-md p-4 text-on-surface focus:ring-1 focus:ring-primary/40 focus:border-primary/40 min-h-[100px] placeholder:text-on-surface-variant/60 resize-none outline-none text-sm transition-all custom-scrollbar"
-                placeholder="Team Alpha&#10;Team Beta&#10;Team Gamma&#10;... (one per line, or leave empty for auto-naming)"
-              ></textarea>
-              <p className="text-xs text-on-surface-variant/60 mt-2">Leave empty to auto-assign names (Group 1, 2, 3...)</p>
+                id="group-registry"
+                value={draft.registryText}
+                onChange={(e) => onUpdateDraft({ registryText: e.target.value })}
+                className="w-full bg-surface-container-lowest border border-outline-variant/15 rounded-lg p-4 text-on-surface focus:ring-1 focus:ring-primary/40 focus:border-primary/40 min-h-[156px] placeholder:text-on-surface-variant/60 resize-none outline-none text-sm transition-all custom-scrollbar"
+                placeholder="Enter names separated by commas or lines..."
+              />
             </div>
 
-            <div className="mt-8 space-y-6">
+            <div>
+              <label
+                htmlFor="group-names"
+                className="block text-xs font-bold tracking-widest text-primary uppercase mb-2.5 font-label"
+              >
+                Group Names (optional)
+              </label>
+              <textarea
+                id="group-names"
+                value={draft.groupNamesText}
+                onChange={(e) => onUpdateDraft({ groupNamesText: e.target.value })}
+                className="w-full bg-surface-container-lowest border border-outline-variant/15 rounded-lg p-3.5 text-on-surface focus:ring-1 focus:ring-primary/40 focus:border-primary/40 min-h-[84px] placeholder:text-on-surface-variant/60 resize-none outline-none text-sm transition-all custom-scrollbar"
+                placeholder={'Team Alpha\nTeam Beta\nTeam Gamma'}
+              />
+              <p className="text-xs text-on-surface-variant/60 mt-1.5">
+                Leave empty to auto-assign Group 1, Group 2, ...
+              </p>
+            </div>
+
+            {/* Pair Rules Accordion */}
+            <div className="border border-white/5 rounded-lg bg-surface-container-lowest/60 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowRules((prev) => !prev)}
+                aria-expanded={showRules}
+                className="w-full flex items-center justify-between px-4 py-3 text-xs font-bold uppercase tracking-widest text-on-surface-variant hover:text-primary cursor-pointer"
+              >
+                <span>Pair Rules ({draft.rules.length})</span>
+                {showRules ? (
+                  <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+              {showRules && (
+                <div className="px-4 pb-4 space-y-3 border-t border-white/5 pt-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={ruleA}
+                      onChange={(e) => setRuleA(e.target.value)}
+                      placeholder="Person A"
+                      aria-label="Rule member A"
+                      list="group-member-suggestions"
+                      className="bg-surface-container border border-outline-variant/20 rounded-md px-3 py-1.5 text-xs text-on-surface outline-none focus:border-primary/50"
+                    />
+                    <input
+                      type="text"
+                      value={ruleB}
+                      onChange={(e) => setRuleB(e.target.value)}
+                      placeholder="Person B"
+                      aria-label="Rule member B"
+                      list="group-member-suggestions"
+                      className="bg-surface-container border border-outline-variant/20 rounded-md px-3 py-1.5 text-xs text-on-surface outline-none focus:border-primary/50"
+                    />
+                    <datalist id="group-member-suggestions">
+                      {parsedMembers.map((name) => (
+                        <option key={name} value={name} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label="Rule type"
+                      value={ruleType}
+                      onChange={(e) => setRuleType(e.target.value as 'apart' | 'together')}
+                      className="flex-1 bg-surface-container border border-outline-variant/20 rounded-md px-3 py-1.5 text-xs text-on-surface outline-none"
+                    >
+                      <option value="apart">Keep Apart</option>
+                      <option value="together">Keep Together</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleAddRule}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-primary text-on-primary text-xs font-bold uppercase tracking-wider cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      Add
+                    </button>
+                  </div>
+                  {draft.rules.length > 0 && (
+                    <ul className="space-y-1.5 pt-1">
+                      {draft.rules.map((r) => (
+                        <li
+                          key={r.id}
+                          className="flex items-center justify-between gap-2 text-xs px-3 py-1.5 rounded-md bg-surface-container"
+                        >
+                          <span className="flex items-center gap-1.5 text-on-surface truncate">
+                            {r.type === 'apart' ? (
+                              <Unlink className="w-3.5 h-3.5 text-secondary shrink-0" aria-hidden="true" />
+                            ) : (
+                              <Link2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                            )}
+                            <span>
+                              {r.a} &amp; {r.b}{' '}
+                              <span className="text-on-surface-variant/70">
+                                ({r.type === 'apart' ? 'apart' : 'together'})
+                              </span>
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRule(r.id)}
+                            aria-label={`Remove rule for ${r.a} and ${r.b}`}
+                            className="text-on-surface-variant hover:text-error cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-5">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-on-surface">Grouping Strategy</span>
                 <div className="flex bg-surface-container-lowest p-1 rounded-full border border-white/5">
                   <button
-                    onClick={() => {
-                      setStrategy('count');
-                      setStrategyVal(4);
-                    }}
+                    type="button"
+                    onClick={() => onUpdateDraft({ strategy: 'count' })}
+                    aria-pressed={draft.strategy === 'count'}
                     className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                      strategy === 'count' ? 'bg-primary text-on-primary shadow' : 'text-on-surface-variant hover:text-on-surface'
+                      draft.strategy === 'count'
+                        ? 'bg-primary text-on-primary shadow'
+                        : 'text-on-surface-variant hover:text-on-surface'
                     }`}
                   >
                     By Count
                   </button>
                   <button
-                    onClick={() => {
-                      setStrategy('size');
-                      setStrategyVal(3);
-                    }}
+                    type="button"
+                    onClick={() => onUpdateDraft({ strategy: 'size' })}
+                    aria-pressed={draft.strategy === 'size'}
                     className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                      strategy === 'size' ? 'bg-primary text-on-primary shadow' : 'text-on-surface-variant hover:text-on-surface'
+                      draft.strategy === 'size'
+                        ? 'bg-primary text-on-primary shadow'
+                        : 'text-on-surface-variant hover:text-on-surface'
                     }`}
                   >
                     By Size
@@ -149,27 +374,46 @@ export default function GroupView({ onAddActivity }: GroupViewProps) {
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <div className="flex justify-between text-sm">
-                  <span className="text-on-surface-variant/70">{strategy === 'count' ? 'Number of Groups' : 'Members per Group'}</span>
-                  <span className="text-primary font-bold font-mono text-base">{strategyVal}</span>
+              <div className="space-y-2.5">
+                <div className="flex justify-between items-center text-sm">
+                  <label htmlFor="group-strategy-num" className="text-on-surface-variant/80">
+                    {draft.strategy === 'count' ? 'Number of Groups' : 'Max Members per Group'}
+                  </label>
+                  <input
+                    id="group-strategy-num"
+                    type="number"
+                    min={2}
+                    max={50}
+                    value={draft.strategyVal}
+                    onChange={(e) => {
+                      const parsed = parseInt(e.target.value, 10);
+                      if (!Number.isNaN(parsed)) {
+                        onUpdateDraft({ strategyVal: Math.max(2, Math.min(50, parsed)) });
+                      }
+                    }}
+                    className="w-16 text-right bg-surface-container-lowest border border-outline-variant/20 rounded-md px-2 py-1 text-primary font-bold font-mono text-sm outline-none focus:border-primary/50"
+                  />
                 </div>
                 <input
-                  value={strategyVal}
-                  onChange={(e) => setStrategyVal(parseInt(e.target.value, 10) || 2)}
-                  className="w-full h-1.5 bg-surface-container-lowest rounded-lg appearance-none cursor-pointer accent-primary outline-none"
-                  max={strategy === 'count' ? '10' : '8'}
+                  aria-label={draft.strategy === 'count' ? 'Number of groups slider' : 'Members per group slider'}
+                  value={Math.min(20, draft.strategyVal)}
+                  onChange={(e) =>
+                    onUpdateDraft({ strategyVal: parseInt(e.target.value, 10) || 2 })
+                  }
+                  className="w-full h-1.5 bg-surface-container-lowest rounded-lg appearance-none cursor-pointer accent-primary"
+                  max="20"
                   min="2"
                   type="range"
                 />
               </div>
 
               <button
+                type="button"
                 onClick={handleOrganize}
-                className="w-full py-4 rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary font-bold text-lg hover:brightness-105 active:scale-95 transition-all shadow-xl shadow-primary/15 mt-4 flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-4 rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary font-bold text-base hover:brightness-105 active:scale-95 transition-all shadow-xl shadow-primary/15 flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span className="material-symbols-outlined text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>group_work</span>
-                Organize
+                <Shuffle className="w-5 h-5" aria-hidden="true" />
+                Organize Teams
               </button>
             </div>
           </div>
@@ -178,31 +422,50 @@ export default function GroupView({ onAddActivity }: GroupViewProps) {
         <section className="lg:col-span-7 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {groups.length === 0 ? (
-              <div className="col-span-full p-12 text-center text-on-surface-variant/60 bg-surface-container-low rounded-lg border border-dashed border-outline-variant/15">
-                <span className="material-symbols-outlined text-4xl mb-4 block" aria-hidden="true">group_work</span>
-                Add members and click Organize to create groups
+              <div className="col-span-full p-12 text-center text-on-surface-variant/65 bg-surface-container-low rounded-xl border border-dashed border-outline-variant/20">
+                <Users className="w-10 h-10 mx-auto mb-3 opacity-50" aria-hidden="true" />
+                Add members and click Organize Teams to generate balanced groups
               </div>
             ) : (
               groups.map((group) => (
                 <div
                   key={group.id}
-                  className={`bg-surface-container-low rounded-lg p-6 border-l-4 ${group.color} border-t border-r border-b border-white/5 shadow-xl transition-all hover:scale-[1.02] duration-300`}
+                  className={`bg-surface-container-low rounded-xl p-6 border-l-4 ${group.color} border-t border-r border-b border-white/5 shadow-xl`}
                 >
-                  <div className="flex justify-between items-center mb-6">
-                    <h3 className="font-bold text-lg text-on-surface truncate pr-2 font-headline" title={group.name}>
+                  <div className="flex justify-between items-center mb-5">
+                    <h3
+                      className="font-bold text-lg text-on-surface truncate pr-2 font-headline"
+                      title={group.name}
+                    >
                       {group.name}
                     </h3>
                     <span className="text-[10px] shrink-0 px-2.5 py-1 rounded-full bg-surface-container-highest text-primary font-bold border border-primary/20 tracking-wider">
                       {group.members.length} {group.members.length === 1 ? 'MEMBER' : 'MEMBERS'}
                     </span>
                   </div>
-                  <ul className="space-y-4">
+                  <ul className="space-y-3">
                     {group.members.map((member, mIdx) => (
-                      <li key={mIdx} className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-surface-container-highest flex items-center justify-center text-primary font-bold text-xs ring-2 ring-primary/20">
-                          {getInitials(member)}
+                      <li key={`${member}-${mIdx}`} className="flex items-center justify-between gap-2 group/item">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-full bg-surface-container-highest shrink-0 flex items-center justify-center text-primary font-bold text-xs ring-2 ring-primary/20">
+                            {getInitials(member)}
+                          </div>
+                          <span className="text-sm font-medium text-on-surface truncate">{member}</span>
                         </div>
-                        <span className="text-sm font-medium text-on-surface">{member}</span>
+                        {groups.length > 1 && (
+                          <select
+                            aria-label={`Move ${member} to another group`}
+                            value={group.id}
+                            onChange={(e) => onMoveMember(group.id, mIdx, e.target.value)}
+                            className="opacity-70 group-hover/item:opacity-100 focus:opacity-100 bg-surface-container-lowest border border-white/10 rounded px-2 py-1 text-[11px] text-on-surface-variant hover:text-primary cursor-pointer outline-none"
+                          >
+                            {groups.map((target) => (
+                              <option key={target.id} value={target.id}>
+                                {target.id === group.id ? 'Move…' : `→ ${target.name}`}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -211,25 +474,39 @@ export default function GroupView({ onAddActivity }: GroupViewProps) {
             )}
           </div>
 
-          <div className="mt-8 flex justify-end gap-4">
+          <div className="flex flex-wrap justify-end gap-3">
             <button
-              onClick={handleCopyLists}
+              type="button"
+              onClick={() => void handleCopyLists()}
               disabled={groups.length === 0}
               aria-live="polite"
-              className="px-6 py-2.5 rounded-full border border-outline-variant/30 text-sm font-bold hover:bg-surface-container hover:text-on-surface disabled:opacity-40 transition-colors cursor-pointer select-none"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-outline-variant/30 text-xs font-bold uppercase tracking-wider hover:bg-surface-container hover:text-on-surface disabled:opacity-40 transition-colors cursor-pointer"
             >
-              {copied ? 'Copied' : 'Copy Lists'}
+              {copied ? <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
+              {copied ? 'Copied' : 'Copy Text'}
             </button>
             <button
+              type="button"
+              onClick={() => void handleCopyMarkdown()}
+              disabled={groups.length === 0}
+              aria-live="polite"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-outline-variant/30 text-xs font-bold uppercase tracking-wider hover:bg-surface-container hover:text-on-surface disabled:opacity-40 transition-colors cursor-pointer"
+            >
+              {copiedMd ? <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" /> : <FileText className="w-3.5 h-3.5" aria-hidden="true" />}
+              {copiedMd ? 'Copied MD' : 'Copy Markdown'}
+            </button>
+            <button
+              type="button"
               onClick={handleExportCSV}
               disabled={groups.length === 0}
-              className="px-6 py-2.5 rounded-full bg-surface-container-highest text-primary text-sm font-bold hover:opacity-90 disabled:opacity-40 transition-all cursor-pointer border border-primary/10 select-none"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface-container-highest text-primary text-xs font-bold uppercase tracking-wider hover:opacity-90 disabled:opacity-40 transition-all cursor-pointer border border-primary/15"
             >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
               Export CSV
             </button>
           </div>
         </section>
       </div>
-    </motion.div>
+    </m.div>
   );
 }
