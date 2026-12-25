@@ -215,38 +215,50 @@ function drawWheel(
         ctx.stroke();
       }
 
-      // Bold Swiss radial typography
+      // Bold Swiss radial typography — strictly measured to fit between hub and outer rim
       if (seg.sweepAngle >= 7) {
         const midRad = ((seg.midAngle - 90) * Math.PI) / 180;
+        const innerPad = hubR + size * 0.045;
+        const outerPad = wheelR - size * 0.055;
+        const maxTextWidth = Math.max(24, outerPad - innerPad);
+
+        // Cap font size by wedge height near the inner hub so text never touches divider lines
+        const sweepRad = (seg.sweepAngle * Math.PI) / 180;
+        const innerChord = 2 * (innerPad + maxTextWidth * 0.25) * Math.sin(Math.min(sweepRad, Math.PI / 2) / 2);
+        const maxFontByChord = Math.max(9, Math.floor(innerChord * 0.56));
+        const baseFont = Math.min(Math.round(size * 0.032), maxFontByChord);
+        const minFont = Math.max(9, Math.round(size * 0.019));
+
+        const rawLabel = seg.name.trim().toUpperCase();
+        let fontSize = baseFont;
         ctx.save();
         ctx.rotate(midRad);
+        ctx.fillStyle = style.text;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
 
-        // Crisp inner catalog index (01, 02, ...)
-        if (seg.sweepAngle >= 16) {
-          ctx.fillStyle = style.indexText;
-          ctx.font = `600 ${Math.round(size * 0.022)}px "Geist Mono Variable", monospace`;
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(String(index + 1).padStart(2, '0'), hubR + size * 0.032, 0);
+        ctx.font = `700 ${fontSize}px "Geist Variable", sans-serif`;
+        let measured = ctx.measureText(rawLabel).width;
+
+        // First shrink font smoothly if name is slightly wider than the radial corridor
+        if (measured > maxTextWidth && fontSize > minFont) {
+          fontSize = Math.max(minFont, Math.floor((fontSize * maxTextWidth) / measured));
+          ctx.font = `700 ${fontSize}px "Geist Variable", sans-serif`;
+          measured = ctx.measureText(rawLabel).width;
         }
 
-        // Oversized bold uppercase label
-        ctx.fillStyle = style.text;
-        const fontSize =
-          segments.length > 20
-            ? Math.round(size * 0.022)
-            : segments.length > 12
-              ? Math.round(size * 0.027)
-              : segments.length > 6
-                ? Math.round(size * 0.033)
-                : Math.round(size * 0.04);
-        ctx.font = `800 ${fontSize}px "Geist Variable", sans-serif`;
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'middle';
-        const maxChars = segments.length > 14 ? 10 : segments.length > 8 ? 12 : 14;
-        const label =
-          seg.name.length > maxChars ? `${seg.name.slice(0, maxChars - 1)}…` : seg.name;
-        ctx.fillText(label.toUpperCase(), wheelR - size * 0.06, 0);
+        // Only truncate with ellipsis if it still exceeds maxTextWidth at minFont
+        let finalLabel = rawLabel;
+        if (measured > maxTextWidth) {
+          let end = rawLabel.length;
+          while (end > 1 && ctx.measureText(`${rawLabel.slice(0, end)}…`).width > maxTextWidth) {
+            end -= 1;
+          }
+          finalLabel = `${rawLabel.slice(0, end).trimEnd()}…`;
+        }
+
+        const centerX = innerPad + maxTextWidth / 2;
+        ctx.fillText(finalLabel, centerX, 0);
         ctx.restore();
       }
     });
