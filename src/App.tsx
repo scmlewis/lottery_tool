@@ -1,16 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, LazyMotion, MotionConfig, domAnimation } from 'motion/react';
+import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m } from 'motion/react';
 import {
-  Dices,
+  Compass,
+  CornersOut,
+  GearSix,
   Hash,
   Keyboard,
-  LayoutDashboard,
-  Maximize2,
-  Settings as SettingsIcon,
-  Share2,
-  Users,
+  ShareNetwork,
+  SquaresFour,
+  UsersThree,
   X,
-} from 'lucide-react';
+} from '@phosphor-icons/react';
 import { AppMode, PersistedWorkspaceV2 } from './types';
 import { useDisplayMode } from './hooks/useDisplayMode';
 import { WorkspaceProvider, useWorkspace } from './store/workspaceStore';
@@ -35,17 +35,21 @@ interface ConfirmState {
   onConfirm: () => void;
 }
 
-const NAV_ITEMS: Array<{ mode: AppMode; label: string; Icon: typeof LayoutDashboard }> = [
-  { mode: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
-  { mode: 'wheel', label: 'Wheel', Icon: Dices },
+const NAV_ITEMS: Array<{ mode: AppMode; label: string; Icon: typeof SquaresFour }> = [
+  { mode: 'dashboard', label: 'Dashboard', Icon: SquaresFour },
+  { mode: 'wheel', label: 'Wheel', Icon: Compass },
   { mode: 'number', label: 'Number', Icon: Hash },
-  { mode: 'group', label: 'Group', Icon: Users },
+  { mode: 'group', label: 'Group', Icon: UsersThree },
 ];
 
 function ViewFallback() {
   return (
-    <div className="min-h-[420px] flex items-center justify-center">
-      <div className="w-8 h-8 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 animate-pulse" aria-busy="true">
+      <div className="lg:col-span-4 space-y-4">
+        <div className="h-32 rounded-xl bg-surface-container border border-white/[0.05]" />
+        <div className="h-64 rounded-xl bg-surface-container border border-white/[0.05]" />
+      </div>
+      <div className="lg:col-span-8 h-[520px] rounded-2xl bg-surface-container-low border border-white/[0.06]" />
     </div>
   );
 }
@@ -85,7 +89,6 @@ function AppContent() {
     [dispatch, notify]
   );
 
-  // Load shared setup from URL hash (#s=...) on initial open (Maya — Event MC)
   useEffect(() => {
     const shared = parseShareHash(window.location.hash);
     if (!shared) return;
@@ -102,13 +105,12 @@ function AppContent() {
       groupNames: workspace.groupDraft.groupNamesText,
     });
     if (await copyToClipboard(url)) {
-      notify('Shareable setup link copied — open on any projector or laptop.', { tone: 'success' });
+      notify('Shareable setup link copied.', { tone: 'success' });
     } else {
       notify('Could not copy link to clipboard.', { tone: 'error' });
     }
   };
 
-  // Global keyboard shortcuts (1-4 navigation, F display mode, ? shortcuts)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -138,9 +140,9 @@ function AppContent() {
   const requestClearActivities = () => {
     const snapshot = workspace;
     setConfirmState({
-      title: 'Clear Recent Activity?',
+      title: 'Clear recent activity?',
       description: 'This removes all entries from the dashboard activity feed.',
-      confirmLabel: 'Clear Feed',
+      confirmLabel: 'Clear feed',
       destructive: true,
       onConfirm: () => {
         dispatch({ type: 'CLEAR_ACTIVITIES' });
@@ -153,9 +155,9 @@ function AppContent() {
   const requestClearContestants = () => {
     const snapshot = workspace;
     setConfirmState({
-      title: 'Clear All Contestants?',
+      title: 'Clear all contestants?',
       description: `Remove all ${workspace.contestants.length} contestants from the wheel?`,
-      confirmLabel: 'Clear All',
+      confirmLabel: 'Clear all',
       destructive: true,
       onConfirm: () => {
         dispatch({ type: 'CLEAR_CONTESTANTS' });
@@ -168,9 +170,9 @@ function AppContent() {
   const requestClearNumberHistory = () => {
     const snapshot = workspace;
     setConfirmState({
-      title: 'Clear Number History?',
+      title: 'Clear number history?',
       description: 'Clears all saved batches and resets the excluded drawn-number pool.',
-      confirmLabel: 'Clear History',
+      confirmLabel: 'Clear history',
       destructive: true,
       onConfirm: () => {
         dispatch({ type: 'CLEAR_NUMBER_HISTORY' });
@@ -183,9 +185,9 @@ function AppContent() {
   const requestClearAllHistory = () => {
     const snapshot = workspace;
     setConfirmState({
-      title: 'Clear Session Logs?',
+      title: 'Clear session logs?',
       description: 'Clears winner history, saved number batches, and recent activities.',
-      confirmLabel: 'Clear Logs',
+      confirmLabel: 'Clear logs',
       destructive: true,
       onConfirm: () => {
         dispatch({ type: 'CLEAR_ALL_HISTORY' });
@@ -199,10 +201,10 @@ function AppContent() {
   const requestResetAll = () => {
     const snapshot = workspace;
     setConfirmState({
-      title: 'Reset Entire Workspace?',
+      title: 'Reset entire workspace?',
       description:
-        'Resets all contestants, rosters, groups, batches, logs, and settings back to factory defaults.',
-      confirmLabel: 'Reset Everything',
+        'Resets all contestants, rosters, groups, batches, logs, and settings back to defaults.',
+      confirmLabel: 'Reset everything',
       destructive: true,
       onConfirm: () => {
         dispatch({ type: 'RESET_ALL' });
@@ -247,31 +249,36 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-background text-on-surface font-sans pb-24 md:pb-12 relative">
-      <header className="fixed top-0 w-full z-40 bg-[#0f0f10]/92 backdrop-blur-md border-b border-white/[0.08] h-16">
-        <div className="max-w-7xl mx-auto h-full px-5 flex justify-between items-center gap-4">
+    <div className="min-h-[100dvh] bg-background text-on-surface font-sans pb-24 md:pb-14 relative">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-3 focus:py-2 focus:rounded-lg focus:bg-primary focus:text-on-primary focus:text-xs focus:font-semibold"
+      >
+        Skip to content
+      </a>
+
+      {/* Floating Fluid Island Header */}
+      <header className="fixed top-0 inset-x-0 z-40 px-4 pt-3 pointer-events-none">
+        <div className="max-w-6xl mx-auto h-14 px-3.5 rounded-2xl bg-surface-container/85 backdrop-blur-xl border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_12px_32px_-12px_rgba(0,0,0,0.7)] flex justify-between items-center gap-4 pointer-events-auto">
           <button
             type="button"
             onClick={() => setMode('dashboard')}
-            className="flex items-center gap-2.5 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded px-1"
+            className="flex items-center gap-2.5 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-lg px-1.5 py-1"
           >
             <span
-              className="w-2.5 h-2.5 rounded-full bg-secondary shadow-[0_0_8px_rgba(232,82,46,0.85)]"
+              className="w-2 h-2 rounded-full bg-primary"
               aria-hidden="true"
             />
-            <span className="text-base font-extrabold tracking-tight text-on-surface font-headline">
-              LUCKY DRAW
-            </span>
-            <span className="hidden sm:inline-block text-[10px] font-mono uppercase tracking-[0.18em] text-primary/90 bg-primary/10 border border-primary/25 px-1.5 py-0.5 rounded-sm">
-              STUDIO
+            <span className="text-sm font-semibold tracking-tight text-on-surface">
+              Lucky Draw
             </span>
           </button>
 
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-1 p-1 studio-well"
+            className="hidden md:flex items-center gap-0.5 p-1 rounded-full bg-surface-container-lowest/90 border border-white/[0.06]"
           >
-            {NAV_ITEMS.map(({ mode: itemMode, label, Icon }, idx) => {
+            {NAV_ITEMS.map(({ mode: itemMode, label, Icon }) => {
               const active = mode === itemMode;
               return (
                 <button
@@ -279,67 +286,73 @@ function AppContent() {
                   type="button"
                   onClick={() => setMode(itemMode)}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded text-xs font-semibold tracking-wide transition-all cursor-pointer ${
-                    active
-                      ? 'bg-primary text-on-primary shadow-sm'
-                      : 'text-on-surface-variant hover:text-on-surface hover:bg-white/[0.04]'
+                  className={`relative flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors duration-200 cursor-pointer ${
+                    active ? 'text-on-primary' : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{label}</span>
-                  <span
-                    className={`text-[10px] font-mono ${
-                      active ? 'text-on-primary/70' : 'text-on-surface-variant/45'
-                    }`}
-                  >
-                    {idx + 1}
-                  </span>
+                  {active && (
+                    <m.span
+                      layoutId="nav-active-pill"
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-full bg-primary"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <Icon
+                    size={15}
+                    weight={active ? 'bold' : 'regular'}
+                    className="relative z-10"
+                    aria-hidden="true"
+                  />
+                  <span className="relative z-10">{label}</span>
                 </button>
               );
             })}
           </nav>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => void handleShareSetup()}
-              className="h-9 px-2.5 rounded-md border border-white/[0.08] bg-surface-container hover:border-primary/40 text-on-surface-variant hover:text-primary transition-colors active:translate-y-[1px] cursor-pointer flex items-center gap-1.5 text-xs font-mono font-semibold"
-              title="Copy shareable setup link (#s=...)"
+              className="btn-ghost h-8 px-2.5 text-xs font-medium"
+              title="Copy shareable setup link"
               aria-label="Share setup link"
             >
-              <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <ShareNetwork size={15} weight="regular" aria-hidden="true" />
               <span className="hidden sm:inline">Share</span>
             </button>
             <button
               type="button"
               onClick={() => setShowShortcuts(true)}
-              className="w-9 h-9 rounded-md border border-white/[0.08] bg-surface-container hover:border-primary/40 text-on-surface-variant hover:text-primary transition-colors active:translate-y-[1px] cursor-pointer flex items-center justify-center"
+              className="btn-ghost w-8 h-8"
               title="Keyboard shortcuts (?)"
               aria-label="Keyboard shortcuts"
             >
-              <Keyboard className="w-4 h-4" aria-hidden="true" />
+              <Keyboard size={16} weight="regular" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={toggleDisplayMode}
-              className="w-9 h-9 rounded-md border border-white/[0.08] bg-surface-container hover:border-primary/40 text-primary transition-colors active:translate-y-[1px] cursor-pointer flex items-center justify-center"
+              className="btn-ghost w-8 h-8"
               title="Display Mode (F)"
               aria-label="Toggle display mode"
             >
-              <Maximize2 className="w-4 h-4" aria-hidden="true" />
+              <CornersOut size={16} weight="regular" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => setShowSettings((prev) => !prev)}
-              className={`w-9 h-9 rounded-md border border-white/[0.08] bg-surface-container hover:border-primary/40 text-primary transition-all active:translate-y-[1px] cursor-pointer flex items-center justify-center ${
-                showSettings ? 'border-primary/60 bg-primary/10' : ''
+              className={`btn-ghost w-8 h-8 ${
+                showSettings ? 'text-primary bg-primary/10' : ''
               }`}
               aria-label="Settings"
               aria-haspopup="dialog"
               aria-expanded={showSettings}
             >
-              <SettingsIcon
-                className={`w-4 h-4 transition-transform duration-300 ${showSettings ? 'rotate-45' : ''}`}
+              <GearSix
+                size={16}
+                weight="regular"
+                className={`transition-transform duration-300 ease-expo ${showSettings ? 'rotate-45' : ''}`}
                 aria-hidden="true"
               />
             </button>
@@ -347,7 +360,7 @@ function AppContent() {
         </div>
       </header>
 
-      <main className="pt-20 md:pt-24 px-5 max-w-7xl mx-auto">
+      <main id="main-content" className="pt-24 md:pt-28 px-4 sm:px-6 max-w-6xl mx-auto">
         <AnimatePresence mode="wait">
           {mode === 'dashboard' && (
             <DashboardView
@@ -456,7 +469,7 @@ function AppContent() {
 
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 w-full flex justify-around items-center px-3 py-2.5 bg-[#0f0f10]/95 backdrop-blur-xl z-40 border-t border-white/[0.08]"
+        className="md:hidden fixed bottom-0 inset-x-0 flex justify-around items-center px-3 py-2 bg-surface-container/95 backdrop-blur-xl z-40 border-t border-white/[0.08]"
       >
         {NAV_ITEMS.map(({ mode: itemMode, label, Icon }) => {
           const active = mode === itemMode;
@@ -466,16 +479,14 @@ function AppContent() {
               type="button"
               onClick={() => setMode(itemMode)}
               aria-current={active ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center px-3 py-1.5 rounded-md transition-all cursor-pointer ${
+              className={`flex flex-col items-center justify-center px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
                 active
                   ? 'bg-primary text-on-primary'
-                  : 'text-on-surface-variant hover:text-primary'
+                  : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
-              <Icon className="w-4 h-4" aria-hidden="true" />
-              <span className="font-mono text-[10px] uppercase tracking-wider font-bold mt-0.5">
-                {label}
-              </span>
+              <Icon size={18} weight={active ? 'bold' : 'regular'} aria-hidden="true" />
+              <span className="text-[10px] font-medium mt-0.5">{label}</span>
             </button>
           );
         })}
@@ -485,10 +496,10 @@ function AppContent() {
         <button
           type="button"
           onClick={toggleDisplayMode}
-          className="fixed top-4 right-4 z-[70] flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#131313]/85 backdrop-blur border border-primary/25 text-primary text-xs font-bold uppercase tracking-widest opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+          className="fixed top-4 right-4 z-[70] flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-container/90 backdrop-blur-md border border-white/[0.12] text-on-surface text-xs font-medium opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
           aria-label="Exit display mode"
         >
-          <X className="w-4 h-4" aria-hidden="true" />
+          <X size={14} weight="bold" aria-hidden="true" />
           Exit
         </button>
       )}

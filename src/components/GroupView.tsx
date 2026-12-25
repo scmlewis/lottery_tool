@@ -1,21 +1,22 @@
 import { useMemo, useState } from 'react';
 import { m } from 'motion/react';
+import * as Tabs from '@radix-ui/react-tabs';
 import {
+  CaretDown,
+  CaretUp,
   Check,
-  ChevronDown,
-  ChevronUp,
   Copy,
-  Download,
+  DownloadSimple,
   FileText,
   Image as ImageIcon,
-  Link2,
-  Pin,
-  PinOff,
+  Link as LinkIcon,
+  LinkBreak,
   Plus,
+  PushPin,
+  PushPinSlash,
   Shuffle,
-  Trash2,
-  Unlink,
-} from 'lucide-react';
+  Trash,
+} from '@phosphor-icons/react';
 import {
   ActivityEntry,
   Contestant,
@@ -33,16 +34,18 @@ import { generateId } from '../lib/random';
 import { useTransientFlag } from '../hooks/useTransientFlag';
 import { useSoundEffects } from '../hooks/useSoundEffects';
 import RosterBar from './ui/RosterBar';
+import Slider from './ui/Slider';
 
+/* Restrained, harmonious group indicator borders */
 const ACCENT_COLORS = [
   'border-primary',
-  'border-secondary-container',
-  'border-emerald-500',
-  'border-blue-500',
-  'border-purple-500',
-  'border-rose-500',
-  'border-cyan-500',
-  'border-amber-500',
+  'border-secondary',
+  'border-success',
+  'border-stone-400',
+  'border-amber-600/80',
+  'border-rose-400/75',
+  'border-sky-400/75',
+  'border-zinc-400',
 ];
 
 interface GroupViewProps {
@@ -106,7 +109,11 @@ export default function GroupView({
     onSetGroups(newGroups);
     playShuffle();
     onAddActivity(
-      createActivity('group', `Organized ${parsedMembers.length} into ${newGroups.length} groups`, 'Group Mode')
+      createActivity(
+        'group',
+        `Organized ${parsedMembers.length} into ${newGroups.length} groups`,
+        'Group Mode'
+      )
     );
   };
 
@@ -145,7 +152,7 @@ export default function GroupView({
       .map(
         (g) =>
           `${g.name} (${g.members.length} members):\n` +
-          g.members.map((m) => ` - ${m}`).join('\n')
+          g.members.map((member) => ` - ${member}`).join('\n')
       )
       .join('\n\n');
     if (await copyToClipboard(text)) markCopied();
@@ -156,7 +163,7 @@ export default function GroupView({
     const md = groups
       .map(
         (g) =>
-          `### ${g.name} (${g.members.length})\n` + g.members.map((m) => `- ${m}`).join('\n')
+          `### ${g.name} (${g.members.length})\n` + g.members.map((member) => `- ${member}`).join('\n')
       )
       .join('\n\n');
     if (await copyToClipboard(md)) markCopiedMd();
@@ -166,7 +173,7 @@ export default function GroupView({
     if (groups.length === 0) return;
     const rows: string[][] = [['Group', 'Member']];
     groups.forEach((g) => {
-      g.members.forEach((m) => rows.push([g.name, m]));
+      g.members.forEach((member) => rows.push([g.name, member]));
     });
     downloadCsv('groups.csv', rows);
   };
@@ -187,23 +194,22 @@ export default function GroupView({
 
   return (
     <m.div
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -12 }}
-      transition={{ duration: 0.35, ease: 'easeOut' }}
-      className="space-y-10"
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-8"
     >
-      <div>
-        <h2 className="text-4xl md:text-5xl font-extrabold tracking-tight text-primary mb-2 font-headline">
-          Group Mode
-        </h2>
-        <p className="text-on-surface-variant max-w-lg text-sm md:text-base leading-relaxed">
-          Add members, optionally set keep-apart or keep-together rules, then organize into balanced teams.
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-on-surface">Team organizer</h1>
+        <p className="text-on-surface-variant text-xs leading-relaxed max-w-lg">
+          Add members, optionally set keep-apart or keep-together rules, then organize into balanced
+          teams.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <section className="lg:col-span-5 space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+        <section className="lg:col-span-5 space-y-5">
           <RosterBar
             rosters={rosters}
             currentMembers={parsedMembers}
@@ -212,22 +218,22 @@ export default function GroupView({
             onDeleteRoster={onDeleteRoster}
           />
 
-          <div className="studio-panel p-6 space-y-6">
-            <div>
-              <div className="flex items-center justify-between mb-2.5">
-                <label
-                  htmlFor="group-registry"
-                  className="block text-xs font-bold tracking-widest text-primary uppercase font-label"
-                >
-                  Member Registry ({parsedMembers.length})
+          <div className="studio-panel p-5 space-y-5">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label htmlFor="group-registry" className="block text-xs font-medium text-on-surface">
+                  Member Registry{' '}
+                  <span className="font-mono text-on-surface-variant tabular-nums">
+                    ({parsedMembers.length})
+                  </span>
                 </label>
                 {wheelContestants.length > 0 && (
                   <button
                     type="button"
                     onClick={handleImportFromWheel}
-                    className="text-[11px] font-bold uppercase tracking-wider text-primary hover:brightness-110 cursor-pointer"
+                    className="text-xs font-medium text-primary hover:brightness-110 cursor-pointer"
                   >
-                    Import from Wheel ({wheelContestants.length})
+                    Import from wheel ({wheelContestants.length})
                   </button>
                 )}
               </div>
@@ -235,47 +241,44 @@ export default function GroupView({
                 id="group-registry"
                 value={draft.registryText}
                 onChange={(e) => onUpdateDraft({ registryText: e.target.value })}
-                className="w-full bg-surface-container-lowest border border-outline-variant/15 rounded-lg p-4 text-on-surface focus:ring-1 focus:ring-primary/40 focus:border-primary/40 min-h-[156px] placeholder:text-on-surface-variant/60 resize-none outline-none text-sm transition-all custom-scrollbar"
+                className="input-field w-full p-3.5 min-h-[148px] resize-none text-sm custom-scrollbar"
                 placeholder="Enter names separated by commas or lines..."
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="group-names"
-                className="block text-xs font-bold tracking-widest text-primary uppercase mb-2.5 font-label"
-              >
-                Group Names (optional)
+            <div className="space-y-1.5">
+              <label htmlFor="group-names" className="block text-xs font-medium text-on-surface">
+                Group names (optional)
               </label>
               <textarea
                 id="group-names"
                 value={draft.groupNamesText}
                 onChange={(e) => onUpdateDraft({ groupNamesText: e.target.value })}
-                className="w-full bg-surface-container-lowest border border-outline-variant/15 rounded-lg p-3.5 text-on-surface focus:ring-1 focus:ring-primary/40 focus:border-primary/40 min-h-[84px] placeholder:text-on-surface-variant/60 resize-none outline-none text-sm transition-all custom-scrollbar"
+                className="input-field w-full p-3 min-h-[80px] resize-none text-sm custom-scrollbar"
                 placeholder={'Team Alpha\nTeam Beta\nTeam Gamma'}
               />
-              <p className="text-xs text-on-surface-variant/60 mt-1.5">
-                Leave empty to auto-assign Group 1, Group 2, ...
+              <p className="text-xs text-on-surface-variant">
+                Leave blank to auto-assign Group 1, Group 2, and so on.
               </p>
             </div>
 
-            {/* Pair Rules Accordion */}
-            <div className="border border-white/5 rounded-lg bg-surface-container-lowest/60 overflow-hidden">
+            {/* Pair Rules Disclosure */}
+            <div className="studio-well overflow-hidden">
               <button
                 type="button"
                 onClick={() => setShowRules((prev) => !prev)}
                 aria-expanded={showRules}
-                className="w-full flex items-center justify-between px-4 py-3 text-xs font-bold uppercase tracking-widest text-on-surface-variant hover:text-primary cursor-pointer"
+                className="w-full flex items-center justify-between px-3.5 py-2.5 text-xs font-medium text-on-surface-variant hover:text-on-surface cursor-pointer transition-colors"
               >
-                <span>Pair Rules ({draft.rules.length})</span>
+                <span>Pair rules ({draft.rules.length})</span>
                 {showRules ? (
-                  <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                  <CaretUp size={14} weight="bold" aria-hidden="true" />
                 ) : (
-                  <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                  <CaretDown size={14} weight="bold" aria-hidden="true" />
                 )}
               </button>
               {showRules && (
-                <div className="px-4 pb-4 space-y-3 border-t border-white/5 pt-3">
+                <div className="px-3.5 pb-3.5 space-y-3 border-t border-white/[0.06] pt-3">
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
@@ -284,7 +287,7 @@ export default function GroupView({
                       placeholder="Person A"
                       aria-label="Rule member A"
                       list="group-member-suggestions"
-                      className="bg-surface-container border border-outline-variant/20 rounded-md px-3 py-1.5 text-xs text-on-surface outline-none focus:border-primary/50"
+                      className="input-field px-2.5 py-1.5 text-xs"
                     />
                     <input
                       type="text"
@@ -293,7 +296,7 @@ export default function GroupView({
                       placeholder="Person B"
                       aria-label="Rule member B"
                       list="group-member-suggestions"
-                      className="bg-surface-container border border-outline-variant/20 rounded-md px-3 py-1.5 text-xs text-on-surface outline-none focus:border-primary/50"
+                      className="input-field px-2.5 py-1.5 text-xs"
                     />
                     <datalist id="group-member-suggestions">
                       {parsedMembers.map((name) => (
@@ -306,17 +309,17 @@ export default function GroupView({
                       aria-label="Rule type"
                       value={ruleType}
                       onChange={(e) => setRuleType(e.target.value as 'apart' | 'together')}
-                      className="flex-1 bg-surface-container border border-outline-variant/20 rounded-md px-3 py-1.5 text-xs text-on-surface outline-none"
+                      className="input-field flex-1 px-2.5 py-1.5 text-xs"
                     >
-                      <option value="apart">Keep Apart</option>
-                      <option value="together">Keep Together</option>
+                      <option value="apart">Keep apart</option>
+                      <option value="together">Keep together</option>
                     </select>
                     <button
                       type="button"
                       onClick={handleAddRule}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-primary text-on-primary text-xs font-bold uppercase tracking-wider cursor-pointer"
+                      className="btn-primary px-3 py-1.5 text-xs"
                     >
-                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      <Plus size={13} weight="bold" aria-hidden="true" />
                       Add
                     </button>
                   </div>
@@ -325,17 +328,17 @@ export default function GroupView({
                       {draft.rules.map((r) => (
                         <li
                           key={r.id}
-                          className="flex items-center justify-between gap-2 text-xs px-3 py-1.5 rounded-md bg-surface-container"
+                          className="flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-md bg-surface-container border border-white/[0.05]"
                         >
                           <span className="flex items-center gap-1.5 text-on-surface truncate">
                             {r.type === 'apart' ? (
-                              <Unlink className="w-3.5 h-3.5 text-secondary shrink-0" aria-hidden="true" />
+                              <LinkBreak size={13} weight="regular" className="text-secondary shrink-0" aria-hidden="true" />
                             ) : (
-                              <Link2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                              <LinkIcon size={13} weight="regular" className="text-success shrink-0" aria-hidden="true" />
                             )}
                             <span>
                               {r.a} &amp; {r.b}{' '}
-                              <span className="text-on-surface-variant/70">
+                              <span className="text-on-surface-variant">
                                 ({r.type === 'apart' ? 'apart' : 'together'})
                               </span>
                             </span>
@@ -346,7 +349,7 @@ export default function GroupView({
                             aria-label={`Remove rule for ${r.a} and ${r.b}`}
                             className="text-on-surface-variant hover:text-error cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            <Trash size={13} weight="regular" aria-hidden="true" />
                           </button>
                         </li>
                       ))}
@@ -356,41 +359,36 @@ export default function GroupView({
               )}
             </div>
 
-            <div className="space-y-5">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-on-surface">Grouping Strategy</span>
-                <div className="flex bg-surface-container-lowest p-1 rounded-full border border-white/5">
-                  <button
-                    type="button"
-                    onClick={() => onUpdateDraft({ strategy: 'count' })}
-                    aria-pressed={draft.strategy === 'count'}
-                    className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                      draft.strategy === 'count'
-                        ? 'bg-primary text-on-primary shadow'
-                        : 'text-on-surface-variant hover:text-on-surface'
-                    }`}
-                  >
-                    By Count
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onUpdateDraft({ strategy: 'size' })}
-                    aria-pressed={draft.strategy === 'size'}
-                    className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                      draft.strategy === 'size'
-                        ? 'bg-primary text-on-primary shadow'
-                        : 'text-on-surface-variant hover:text-on-surface'
-                    }`}
-                  >
-                    By Size
-                  </button>
-                </div>
+            <div className="space-y-4 pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-medium text-on-surface">Strategy</span>
+                <Tabs.Root
+                  value={draft.strategy}
+                  onValueChange={(val) =>
+                    onUpdateDraft({ strategy: val as 'count' | 'size' })
+                  }
+                >
+                  <Tabs.List className="inline-flex p-0.5 rounded-lg bg-surface-container-lowest border border-white/[0.07]">
+                    <Tabs.Trigger
+                      value="count"
+                      className="px-3 py-1 rounded-md text-xs font-medium text-on-surface-variant transition-colors data-[state=active]:bg-primary data-[state=active]:text-on-primary cursor-pointer"
+                    >
+                      By count
+                    </Tabs.Trigger>
+                    <Tabs.Trigger
+                      value="size"
+                      className="px-3 py-1 rounded-md text-xs font-medium text-on-surface-variant transition-colors data-[state=active]:bg-primary data-[state=active]:text-on-primary cursor-pointer"
+                    >
+                      By size
+                    </Tabs.Trigger>
+                  </Tabs.List>
+                </Tabs.Root>
               </div>
 
-              <div className="space-y-2.5">
-                <div className="flex justify-between items-center text-sm">
-                  <label htmlFor="group-strategy-num" className="text-on-surface-variant/80">
-                    {draft.strategy === 'count' ? 'Number of Groups' : 'Max Members per Group'}
+              <div className="space-y-2">
+                <div className="flex justify-between items-center text-xs">
+                  <label htmlFor="group-strategy-num" className="text-on-surface-variant">
+                    {draft.strategy === 'count' ? 'Number of groups' : 'Max members per group'}
                   </label>
                   <input
                     id="group-strategy-num"
@@ -404,206 +402,189 @@ export default function GroupView({
                         onUpdateDraft({ strategyVal: Math.max(2, Math.min(50, parsed)) });
                       }
                     }}
-                    className="w-16 text-right bg-surface-container-lowest border border-outline-variant/20 rounded-md px-2 py-1 text-primary font-bold font-mono text-sm outline-none focus:border-primary/50"
+                    className="input-field w-16 text-right px-2 py-1 text-primary font-mono font-medium text-sm tabular-nums"
                   />
                 </div>
-                <input
-                  aria-label={draft.strategy === 'count' ? 'Number of groups slider' : 'Members per group slider'}
-                  value={Math.min(20, draft.strategyVal)}
-                  onChange={(e) =>
-                    onUpdateDraft({ strategyVal: parseInt(e.target.value, 10) || 2 })
+                <Slider
+                  ariaLabel={
+                    draft.strategy === 'count' ? 'Number of groups slider' : 'Members per group slider'
                   }
-                  className="w-full h-1.5 bg-surface-container-lowest rounded-lg appearance-none cursor-pointer accent-primary"
-                  max="20"
-                  min="2"
-                  type="range"
+                  min={2}
+                  max={20}
+                  value={Math.min(20, draft.strategyVal)}
+                  onValueChange={(val) => onUpdateDraft({ strategyVal: val })}
                 />
               </div>
 
               <button
                 type="button"
                 onClick={handleOrganize}
-                className="studio-btn-vermilion w-full py-3.5 text-sm uppercase tracking-wider flex items-center justify-center gap-2"
+                className="btn-primary w-full py-3 text-sm"
               >
-                <Shuffle className="w-4 h-4" aria-hidden="true" />
+                <Shuffle size={16} weight="bold" aria-hidden="true" />
                 Organize Teams
               </button>
             </div>
           </div>
         </section>
 
-        <section className="lg:col-span-7 studio-stage p-6 space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-mono uppercase tracking-[0.16em] text-on-surface-variant">
-              Stage 03 // Team Board
-            </span>
-            <span className="studio-hint">
-              {parsedMembers.length > 0
-                ? `${parsedMembers.length} members → ${
-                    draft.strategy === 'count'
-                      ? Math.min(draft.strategyVal, parsedMembers.length)
-                      : Math.ceil(parsedMembers.length / Math.max(1, draft.strategyVal))
-                  } balanced groups`
-                : 'Paste names on left to preview split'}
-            </span>
-          </div>
+        <section className="lg:col-span-7 bezel-outer">
+          <div className="bezel-inner p-6 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium text-on-surface-variant">Team board</span>
+              <span className="text-xs font-mono text-on-surface-variant tabular-nums">
+                {parsedMembers.length > 0
+                  ? `${parsedMembers.length} members → ${
+                      draft.strategy === 'count'
+                        ? Math.min(draft.strategyVal, parsedMembers.length)
+                        : Math.ceil(parsedMembers.length / Math.max(1, draft.strategyVal))
+                    } groups`
+                  : 'Enter names to preview split'}
+              </span>
+            </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {groups.length === 0 ? (
-              <div className="col-span-full space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 opacity-60 pointer-events-none" aria-hidden="true">
-                  {[
-                    { title: 'Group 1', color: 'border-primary', badge: 'PIN CAPTAIN ★' },
-                    { title: 'Group 2', color: 'border-secondary', badge: 'AUTO-BALANCED' },
-                  ].map((ghost) => (
-                    <div
-                      key={ghost.title}
-                      className={`studio-well p-4 border-l-4 ${ghost.color} border-dashed space-y-3`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-headline font-bold text-sm text-on-surface/80">{ghost.title}</span>
-                        <span className="text-[9px] font-mono text-primary/80">{ghost.badge}</span>
-                      </div>
-                      <div className="space-y-2">
-                        <div className="h-7 rounded bg-white/[0.04]" />
-                        <div className="h-7 rounded bg-white/[0.03]" />
-                      </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {groups.length === 0 ? (
+                <div className="col-span-full studio-well py-12 px-6 text-center space-y-2">
+                  <p className="text-sm font-medium text-on-surface">No teams organized yet</p>
+                  <p className="text-xs text-on-surface-variant max-w-sm mx-auto leading-relaxed">
+                    Add members in the registry, choose a count or size strategy, and click Organize
+                    Teams. You can pin captains or move members afterward.
+                  </p>
+                </div>
+              ) : (
+                groups.map((group) => (
+                  <div
+                    key={group.id}
+                    className={`studio-well p-4 border-l-2 ${group.color} space-y-4`}
+                  >
+                    <div className="flex justify-between items-center gap-2">
+                      <h3
+                        className="font-semibold text-base text-on-surface truncate"
+                        title={group.name}
+                      >
+                        {group.name}
+                      </h3>
+                      <span className="text-[11px] shrink-0 font-mono text-on-surface-variant tabular-nums">
+                        {group.members.length}
+                      </span>
                     </div>
-                  ))}
-                </div>
-                <div className="studio-well p-5 text-center space-y-2">
-                  <p className="text-sm font-medium text-on-surface">
-                    Ready to organize your roster
-                  </p>
-                  <p className="text-xs font-mono text-on-surface-variant">
-                    1. Add members · 2. Click Organize Teams · 3. Pin captains &amp; export PNG/CSV
-                  </p>
-                </div>
-              </div>
-            ) : (
-              groups.map((group) => (
-                <div
-                  key={group.id}
-                  className={`studio-panel p-5 border-l-4 ${group.color}`}
-                >
-                  <div className="flex justify-between items-center mb-5">
-                    <h3
-                      className="font-bold text-lg text-on-surface truncate pr-2 font-headline"
-                      title={group.name}
-                    >
-                      {group.name}
-                    </h3>
-                    <span className="text-[10px] shrink-0 px-2.5 py-1 rounded-full bg-surface-container-highest text-primary font-bold border border-primary/20 tracking-wider">
-                      {group.members.length} {group.members.length === 1 ? 'MEMBER' : 'MEMBERS'}
-                    </span>
-                  </div>
-                  <ul className="space-y-3">
-                    {group.members.map((member, mIdx) => {
-                      const isPinned = group.pinnedMembers?.includes(member) ?? false;
-                      return (
-                        <li
-                          key={`${member}-${mIdx}`}
-                          className="flex items-center justify-between gap-2 group/item"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div
-                              className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center font-bold text-xs ring-2 ${
-                                isPinned
-                                  ? 'bg-primary/20 text-primary ring-primary/60'
-                                  : 'bg-surface-container-highest text-primary ring-primary/20'
-                              }`}
-                            >
-                              {getInitials(member)}
-                            </div>
-                            <span className="text-sm font-medium text-on-surface truncate">
-                              {member}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => onTogglePinMember(group.id, member)}
-                              aria-label={isPinned ? `Unpin ${member}` : `Pin ${member} to ${group.name}`}
-                              title={
-                                isPinned
-                                  ? 'Pinned — stays in this group on re-shuffle'
-                                  : 'Pin member in this group'
-                              }
-                              className={`p-1.5 rounded border transition-colors cursor-pointer ${
-                                isPinned
-                                  ? 'bg-primary/15 border-primary/40 text-primary'
-                                  : 'bg-surface-container-lowest border-white/[0.08] text-on-surface-variant/70 hover:text-primary opacity-75 group-hover/item:opacity-100'
-                              }`}
-                            >
-                              {isPinned ? (
-                                <PinOff className="w-3.5 h-3.5" aria-hidden="true" />
-                              ) : (
-                                <Pin className="w-3.5 h-3.5" aria-hidden="true" />
-                              )}
-                            </button>
-                            {groups.length > 1 && (
-                              <select
-                                aria-label={`Move ${member} to another group`}
-                                value={group.id}
-                                onChange={(e) => onMoveMember(group.id, mIdx, e.target.value)}
-                                className="opacity-70 group-hover/item:opacity-100 focus:opacity-100 bg-surface-container-lowest border border-white/10 rounded px-2 py-1 text-[11px] text-on-surface-variant hover:text-primary cursor-pointer outline-none"
+                    <ul className="space-y-2.5">
+                      {group.members.map((member, mIdx) => {
+                        const isPinned = group.pinnedMembers?.includes(member) ?? false;
+                        return (
+                          <li
+                            key={`${member}-${mIdx}`}
+                            className="flex items-center justify-between gap-2 group/item"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div
+                                className={`w-7 h-7 rounded-lg shrink-0 flex items-center justify-center font-mono font-semibold text-[11px] border ${
+                                  isPinned
+                                    ? 'bg-primary/15 text-primary border-primary/40'
+                                    : 'bg-surface-container text-on-surface-variant border-white/[0.07]'
+                                }`}
                               >
-                                {groups.map((target) => (
-                                  <option key={target.id} value={target.id}>
-                                    {target.id === group.id ? 'Move…' : `→ ${target.name}`}
-                                  </option>
-                                ))}
-                              </select>
-                            )}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))
-            )}
-          </div>
+                                {getInitials(member)}
+                              </div>
+                              <span className="text-sm text-on-surface truncate">{member}</span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => onTogglePinMember(group.id, member)}
+                                aria-label={
+                                  isPinned ? `Unpin ${member}` : `Pin ${member} to ${group.name}`
+                                }
+                                title={
+                                  isPinned
+                                    ? 'Pinned — stays in this group on re-shuffle'
+                                    : 'Pin member in this group'
+                                }
+                                className={`p-1.5 rounded-md border transition-colors cursor-pointer ${
+                                  isPinned
+                                    ? 'bg-primary/15 border-primary/40 text-primary'
+                                    : 'bg-surface-container border-white/[0.06] text-on-surface-variant/75 hover:text-on-surface'
+                                }`}
+                              >
+                                {isPinned ? (
+                                  <PushPinSlash size={13} weight="regular" aria-hidden="true" />
+                                ) : (
+                                  <PushPin size={13} weight="regular" aria-hidden="true" />
+                                )}
+                              </button>
+                              {groups.length > 1 && (
+                                <select
+                                  aria-label={`Move ${member} to another group`}
+                                  value={group.id}
+                                  onChange={(e) => onMoveMember(group.id, mIdx, e.target.value)}
+                                  className="bg-surface-container border border-white/[0.08] rounded-md px-2 py-1 text-[11px] text-on-surface-variant hover:text-on-surface cursor-pointer outline-none"
+                                >
+                                  {groups.map((target) => (
+                                    <option key={target.id} value={target.id}>
+                                      {target.id === group.id ? 'Move…' : `→ ${target.name}`}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))
+              )}
+            </div>
 
-          <div className="flex flex-wrap justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => void handleCopyLists()}
-              disabled={groups.length === 0}
-              aria-live="polite"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-outline-variant/30 text-xs font-bold uppercase tracking-wider hover:bg-surface-container hover:text-on-surface disabled:opacity-40 transition-colors cursor-pointer"
-            >
-              {copied ? <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
-              {copied ? 'Copied' : 'Copy Text'}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleCopyMarkdown()}
-              disabled={groups.length === 0}
-              aria-live="polite"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-outline-variant/30 text-xs font-bold uppercase tracking-wider hover:bg-surface-container hover:text-on-surface disabled:opacity-40 transition-colors cursor-pointer"
-            >
-              {copiedMd ? <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" /> : <FileText className="w-3.5 h-3.5" aria-hidden="true" />}
-              {copiedMd ? 'Copied MD' : 'Copy Markdown'}
-            </button>
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              disabled={groups.length === 0}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-surface-container-highest text-primary text-xs font-mono font-bold uppercase tracking-wider hover:opacity-90 disabled:opacity-40 transition-all cursor-pointer border border-primary/20"
-            >
-              <Download className="w-3.5 h-3.5" aria-hidden="true" />
-              CSV
-            </button>
-            <button
-              type="button"
-              onClick={handleExportPng}
-              disabled={groups.length === 0}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-on-primary text-xs font-mono font-bold uppercase tracking-wider hover:brightness-110 disabled:opacity-40 transition-all cursor-pointer"
-            >
-              <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
-              PNG Card
-            </button>
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-white/[0.06]">
+              <button
+                type="button"
+                onClick={() => void handleCopyLists()}
+                disabled={groups.length === 0}
+                aria-live="polite"
+                className="btn-secondary px-3.5 py-2 text-xs"
+              >
+                {copied ? (
+                  <Check size={14} weight="bold" className="text-primary" aria-hidden="true" />
+                ) : (
+                  <Copy size={14} weight="regular" aria-hidden="true" />
+                )}
+                {copied ? 'Copied' : 'Copy text'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopyMarkdown()}
+                disabled={groups.length === 0}
+                aria-live="polite"
+                className="btn-secondary px-3.5 py-2 text-xs"
+              >
+                {copiedMd ? (
+                  <Check size={14} weight="bold" className="text-primary" aria-hidden="true" />
+                ) : (
+                  <FileText size={14} weight="regular" aria-hidden="true" />
+                )}
+                {copiedMd ? 'Copied MD' : 'Markdown'}
+              </button>
+              <button
+                type="button"
+                onClick={handleExportCSV}
+                disabled={groups.length === 0}
+                className="btn-secondary px-3.5 py-2 text-xs"
+              >
+                <DownloadSimple size={14} weight="regular" aria-hidden="true" />
+                CSV
+              </button>
+              <button
+                type="button"
+                onClick={handleExportPng}
+                disabled={groups.length === 0}
+                className="btn-primary px-3.5 py-2 text-xs"
+              >
+                <ImageIcon size={14} weight="bold" aria-hidden="true" />
+                PNG sheet
+              </button>
+            </div>
           </div>
         </section>
       </div>

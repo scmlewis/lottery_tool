@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { m } from 'motion/react';
 import {
+  ArrowCounterClockwise,
   Calculator,
   Check,
   Copy,
-  Dices,
-  RotateCcw,
-  Save,
+  DiceFive,
+  FloppyDisk,
   ShieldCheck,
-  Trash2,
-} from 'lucide-react';
+  Trash,
+} from '@phosphor-icons/react';
 import { ActivityEntry, NumberBatchEntry, Settings } from '../types';
 import { useSoundEffects } from '../hooks/useSoundEffects';
 import { useTransientFlag } from '../hooks/useTransientFlag';
@@ -17,6 +17,7 @@ import { copyToClipboard, createActivity, prefersReducedMotion } from '../utils'
 import { computeDrawOdds, drawNumbers, generateId, secureRandomInt } from '../lib/random';
 import { DrawReceipt, createDrawReceipt, formatReceiptForChat } from '../lib/fairness';
 import Switch from './ui/Switch';
+import Slider from './ui/Slider';
 
 interface NumberViewProps {
   batches: NumberBatchEntry[];
@@ -150,7 +151,9 @@ export default function NumberView({
           id: generateId('rcpt'),
           mode: 'number',
           poolSummary: `Range [${Math.min(minVal, maxVal)}..${Math.max(minVal, maxVal)}]${
-            bonusEnabled ? ` + Bonus [${Math.min(bonusMinVal, bonusMaxVal)}..${Math.max(bonusMinVal, bonusMaxVal)}]` : ''
+            bonusEnabled
+              ? ` + Bonus [${Math.min(bonusMinVal, bonusMaxVal)}..${Math.max(bonusMinVal, bonusMaxVal)}]`
+              : ''
           }`,
           outcome: outcomeStr,
         }).then(setLatestReceipt);
@@ -238,18 +241,25 @@ export default function NumberView({
 
   return (
     <m.div
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -12 }}
-      transition={{ duration: 0.35, ease: 'easeOut' }}
-      className="space-y-12"
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-8"
     >
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-4 space-y-6">
-          <div className="studio-panel p-6 space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-on-surface">Number generator</h1>
+        <p className="text-on-surface-variant text-xs leading-relaxed">
+          Cryptographically unbiased sampling with optional bonus ball, exclusion pool, and live odds.
+        </p>
+      </div>
+
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+        <div className="lg:col-span-4 space-y-5">
+          <div className="studio-panel p-5 space-y-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-mono font-bold uppercase tracking-widest text-primary">Parameters</h2>
-              <span className="text-[10px] font-mono text-secondary bg-secondary/10 border border-secondary/25 px-1.5 py-0.5 rounded-sm">CSPRNG</span>
+              <h2 className="text-xs font-medium text-on-surface">Parameters</h2>
+              <span className="text-[11px] font-mono text-on-surface-variant">Web Crypto</span>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
@@ -258,19 +268,16 @@ export default function NumberView({
                   key={p.label}
                   type="button"
                   onClick={() => applyPreset(p)}
-                  className="px-2.5 py-1 rounded-full bg-surface-container-lowest border border-white/5 text-[11px] font-semibold text-on-surface-variant hover:text-primary hover:border-primary/30 transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-surface-container-lowest border border-white/[0.07] text-xs font-medium text-on-surface-variant hover:text-on-surface hover:border-white/[0.18] transition-colors cursor-pointer"
                 >
                   {p.label}
                 </button>
               ))}
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label
-                  htmlFor="num-min"
-                  className="text-xs font-bold uppercase tracking-wider text-on-surface-variant/75"
-                >
+                <label htmlFor="num-min" className="block text-xs font-medium text-on-surface-variant">
                   Min Value
                 </label>
                 <input
@@ -281,15 +288,12 @@ export default function NumberView({
                   onBlur={() => {
                     if (minVal === null) setMinInput('0');
                   }}
-                  className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-lg p-3.5 text-primary font-mono focus:ring-1 focus:ring-primary/40 focus:border-primary/40 outline-none text-sm transition-all"
+                  className="input-field w-full p-2.5 text-primary font-mono text-sm tabular-nums"
                   type="text"
                 />
               </div>
               <div className="space-y-1.5">
-                <label
-                  htmlFor="num-max"
-                  className="text-xs font-bold uppercase tracking-wider text-on-surface-variant/75"
-                >
+                <label htmlFor="num-max" className="block text-xs font-medium text-on-surface-variant">
                   Max Value
                 </label>
                 <input
@@ -300,7 +304,7 @@ export default function NumberView({
                   onBlur={() => {
                     if (maxVal === null) setMaxInput('99');
                   }}
-                  className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-lg p-3.5 text-primary font-mono focus:ring-1 focus:ring-primary/40 focus:border-primary/40 outline-none text-sm transition-all"
+                  className="input-field w-full p-2.5 text-primary font-mono text-sm tabular-nums"
                   type="text"
                 />
               </div>
@@ -312,12 +316,9 @@ export default function NumberView({
               </p>
             )}
 
-            <div className="space-y-3">
+            <div className="space-y-2">
               <div className="flex justify-between items-center gap-3">
-                <label
-                  htmlFor="num-qty-input"
-                  className="text-xs font-bold uppercase tracking-wider text-on-surface-variant/75"
-                >
+                <label htmlFor="num-qty-input" className="text-xs font-medium text-on-surface-variant">
                   Quantity
                 </label>
                 <input
@@ -332,47 +333,45 @@ export default function NumberView({
                       setQuantity(Math.max(1, Math.min(100, parsed)));
                     }
                   }}
-                  className="w-16 text-right bg-surface-container-lowest border border-outline-variant/20 rounded-md px-2 py-1 text-primary font-bold font-mono text-sm outline-none focus:border-primary/50"
+                  className="input-field w-16 text-right px-2 py-1 text-primary font-mono font-medium text-sm tabular-nums"
                 />
               </div>
-              <input
-                aria-label="Quantity slider"
+              <Slider
+                ariaLabel="Quantity slider"
+                min={1}
+                max={20}
                 value={Math.min(20, quantity)}
-                onChange={(e) => setQuantity(parseInt(e.target.value, 10) || 1)}
-                className="w-full h-1.5 bg-surface-container-lowest rounded-full appearance-none cursor-pointer accent-primary"
-                max="20"
-                min="1"
-                type="range"
+                onValueChange={setQuantity}
               />
             </div>
 
-            <div className="space-y-4 pt-1">
+            <div className="space-y-4 pt-2 border-t border-white/[0.06]">
               <Switch
                 id="num-exclude-label"
-                label="Exclude Drawn Numbers"
+                label="Exclude drawn numbers"
                 description="Prevent previously drawn numbers from being picked again."
                 checked={excludeDrawn}
                 onChange={setExcludeDrawn}
               />
               <Switch
                 id="num-dupes-label"
-                label="Allow Duplicates in Draw"
-                description="Sample with replacement (e.g. rolling multiple dice)."
+                label="Allow duplicates"
+                description="Sample with replacement (for rolling dice)."
                 checked={allowDuplicates}
                 onChange={setAllowDuplicates}
               />
               <Switch
                 id="num-bonus-label"
-                label="Bonus Ball (Powerball)"
-                description="Draw 1 extra vermilion bonus ball from its own range."
+                label="Bonus ball"
+                description="Draw one extra bonus ball from its own range."
                 checked={bonusEnabled}
                 onChange={setBonusEnabled}
               />
               {bonusEnabled && (
-                <div className="grid grid-cols-2 gap-3 pl-2 border-l-2 border-secondary/50">
+                <div className="grid grid-cols-2 gap-3 pl-3 border-l border-secondary/45">
                   <div className="space-y-1">
-                    <label htmlFor="bonus-min" className="text-[10px] font-mono uppercase text-on-surface-variant">
-                      Bonus Min
+                    <label htmlFor="bonus-min" className="text-xs text-on-surface-variant">
+                      Bonus min
                     </label>
                     <input
                       id="bonus-min"
@@ -380,12 +379,12 @@ export default function NumberView({
                       inputMode="numeric"
                       value={bonusMinInput}
                       onChange={(e) => setBonusMinInput(e.target.value)}
-                      className="studio-well w-full px-2.5 py-1.5 text-xs font-mono text-secondary outline-none"
+                      className="input-field w-full px-2.5 py-1.5 text-xs font-mono text-secondary tabular-nums"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label htmlFor="bonus-max" className="text-[10px] font-mono uppercase text-on-surface-variant">
-                      Bonus Max
+                    <label htmlFor="bonus-max" className="text-xs text-on-surface-variant">
+                      Bonus max
                     </label>
                     <input
                       id="bonus-max"
@@ -393,7 +392,7 @@ export default function NumberView({
                       inputMode="numeric"
                       value={bonusMaxInput}
                       onChange={(e) => setBonusMaxInput(e.target.value)}
-                      className="studio-well w-full px-2.5 py-1.5 text-xs font-mono text-secondary outline-none"
+                      className="input-field w-full px-2.5 py-1.5 text-xs font-mono text-secondary tabular-nums"
                     />
                   </div>
                 </div>
@@ -401,11 +400,11 @@ export default function NumberView({
             </div>
 
             {excludeDrawn && poolStats && (
-              <div className="p-3.5 rounded-lg bg-surface-container-lowest border border-white/5 space-y-2">
+              <div className="studio-well p-3.5 space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-on-surface-variant">
                     Pool remaining:{' '}
-                    <strong className="text-primary font-mono">
+                    <strong className="text-primary font-mono tabular-nums">
                       {poolStats.remaining.toLocaleString()}
                     </strong>{' '}
                     / {poolStats.total.toLocaleString()}
@@ -414,16 +413,16 @@ export default function NumberView({
                     <button
                       type="button"
                       onClick={onClearDrawnNumbers}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-primary hover:brightness-110 cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:brightness-110 cursor-pointer"
                     >
-                      <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                      Reset Pool
+                      <ArrowCounterClockwise size={12} weight="bold" aria-hidden="true" />
+                      Reset
                     </button>
                   )}
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-surface-container-high overflow-hidden">
                   <div
-                    className="h-full bg-primary transition-all duration-300"
+                    className="h-full bg-primary transition-all duration-300 ease-expo"
                     style={{
                       width: `${poolStats.total > 0 ? (poolStats.remaining / poolStats.total) * 100 : 0}%`,
                     }}
@@ -436,232 +435,221 @@ export default function NumberView({
               type="button"
               onClick={handleDrawNumbers}
               disabled={!canDraw}
-              className="studio-btn-vermilion w-full py-3.5 disabled:opacity-45 disabled:pointer-events-none text-sm uppercase tracking-wider flex items-center justify-center gap-2"
+              className="btn-primary w-full py-3 text-sm"
             >
-              <Dices className="w-4 h-4" aria-hidden="true" />
+              <DiceFive size={17} weight="bold" aria-hidden="true" />
               {isDrawing
-                ? 'DRAWING...'
+                ? 'Drawing...'
                 : odds === null && isRangeValid
-                  ? 'Pool Exhausted'
-                  : 'Draw Numbers'}
+                  ? 'Pool exhausted'
+                  : 'Draw numbers'}
             </button>
           </div>
 
-          <div className="studio-panel p-6 relative overflow-hidden group">
-            <div className="relative z-10 space-y-3.5">
-              <div>
-                <p className="text-on-surface-variant/75 text-xs font-bold uppercase tracking-widest mb-1">
-                  Odds of this exact set
-                </p>
-                <h3 className="text-2xl font-bold font-headline text-primary font-mono">
-                  {odds ? odds.exactSet : '—'}
-                </h3>
-                {odds && (
-                  <p className="text-xs font-mono text-on-surface-variant mt-0.5">{odds.oneIn}</p>
-                )}
-              </div>
-              <div>
-                <p className="text-on-surface-variant/75 text-xs font-bold uppercase tracking-widest mb-0.5">
-                  Chance per number
-                </p>
-                <p className="text-lg font-bold font-mono text-on-surface">
-                  {odds ? odds.perNumber : '—'}
-                </p>
-              </div>
-              <p className="text-xs text-on-surface-variant/65">
-                {odds
-                  ? `Pool of ${odds.n.toLocaleString()} numbers, drawing ${odds.k}.`
-                  : 'No numbers available in the current range.'}
-              </p>
+          <div className="studio-panel p-5 space-y-3.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-on-surface-variant">Odds of exact set</span>
+              <Calculator size={15} weight="regular" className="text-on-surface-variant" aria-hidden="true" />
             </div>
-            <div
-              className="absolute -right-4 -bottom-4 opacity-10 group-hover:opacity-20 transition-opacity duration-300 pointer-events-none"
-              aria-hidden="true"
-            >
-              <Calculator className="w-28 h-28 text-primary" />
+            <div>
+              <p className="text-xl font-semibold text-primary font-mono tabular-nums">
+                {odds ? odds.exactSet : '—'}
+              </p>
+              {odds && (
+                <p className="text-xs font-mono text-on-surface-variant mt-0.5 tabular-nums">
+                  {odds.oneIn}
+                </p>
+              )}
+            </div>
+            <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs">
+              <span className="text-on-surface-variant">Chance per number</span>
+              <span className="font-mono font-medium text-on-surface tabular-nums">
+                {odds ? odds.perNumber : '—'}
+              </span>
             </div>
           </div>
         </div>
 
         <div className="lg:col-span-8 space-y-6">
-          <div className="studio-stage p-6 md:p-8 text-center">
-            <div
-              className="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-80 h-48 rounded-full bg-primary/12 blur-[70px]"
-              aria-hidden="true"
-            />
-            <div className="flex items-center justify-between gap-2 mb-6 relative z-10">
-              <span className="text-[11px] font-mono uppercase tracking-[0.16em] text-on-surface-variant">
-                Stage 02 // Draw Tray
-              </span>
-              <span className="studio-hint">
-                {odds ? `${odds.k} ball${odds.k === 1 ? '' : 's'}${bonusEnabled ? ' + 1 Bonus' : ''} · Pool ${odds.n.toLocaleString()}` : 'Adjust range'}
-              </span>
-            </div>
-
-            <div className="studio-well py-12 px-5 relative overflow-hidden">
-              <div
-                aria-live="polite"
-                className="flex flex-wrap justify-center gap-4 md:gap-5 relative z-10 min-h-[112px] items-center"
-              >
-                {latestDraw.length === 0 ? (
-                  <div className="space-y-5 w-full">
-                    <div className="flex flex-wrap justify-center gap-3.5 items-center" aria-hidden="true">
-                      {Array.from({ length: Math.min(quantity, 10) }).map((_, idx) => (
-                        <div
-                          key={idx}
-                          className="w-16 h-16 md:w-20 md:h-20 rounded-full border border-dashed border-primary/30 bg-surface-container/60 flex items-center justify-center font-mono text-xs text-primary/45 shadow-inner"
-                        >
-                          {String(idx + 1).padStart(2, '0')}
-                        </div>
-                      ))}
-                      {quantity > 10 && (
-                        <div className="px-3 h-16 rounded-full border border-dashed border-primary/30 bg-surface-container/60 flex items-center justify-center font-mono text-xs text-primary/60">
-                          +{quantity - 10} more
-                        </div>
-                      )}
-                      {bonusEnabled && (
-                        <div className="w-16 h-16 md:w-20 md:h-20 rounded-full border border-dashed border-secondary/55 bg-secondary/10 flex flex-col items-center justify-center font-mono text-[10px] text-secondary/80 shadow-inner">
-                          <span>BONUS</span>
-                        </div>
-                      )}
-                    </div>
-                    <p className="text-on-surface-variant/80 text-xs font-mono">
-                      Ready to fill {quantity} slot{quantity === 1 ? '' : 's'}
-                      {bonusEnabled ? ' + 1 Bonus Ball' : ''} — click <strong className="text-primary">Draw Numbers</strong> or press <kbd className="px-1.5 py-0.5 rounded bg-surface-container border border-white/10 text-primary">Space</kbd>
-                    </p>
-                  </div>
-                ) : (
-                  latestDraw.map((num, i) => {
-                    const label = formatBall(num);
-                    const isLong = label.length > 4;
-                    return (
-                      <m.div
-                        key={`${drawId}-${i}-${num}`}
-                        initial={{ scale: 0.4, opacity: 0, y: 24 }}
-                        animate={{ scale: 1, opacity: 1, y: 0 }}
-                        transition={{
-                          type: 'spring',
-                          damping: 14,
-                          stiffness: 140,
-                          delay: Math.min(i * 0.06, 0.6),
-                        }}
-                        className={`${
-                          isLong
-                            ? 'px-5 h-16 rounded-2xl text-xl md:text-2xl'
-                            : 'w-20 h-20 md:w-24 md:h-24 rounded-full text-2xl md:text-4xl'
-                        } bg-gradient-to-br from-primary to-primary-container flex items-center justify-center text-on-primary font-extrabold font-mono shadow-2xl shadow-primary/20 border-t-2 border-white/25 select-none`}
-                      >
-                        {label}
-                      </m.div>
-                    );
-                  })
-                )}
-                {latestBonus !== null && (
-                  <m.div
-                    key={`${drawId}-bonus-${latestBonus}`}
-                    initial={{ scale: 0.4, opacity: 0, y: 24 }}
-                    animate={{ scale: 1, opacity: 1, y: 0 }}
-                    transition={{ type: 'spring', damping: 14, stiffness: 140, delay: 0.35 }}
-                    title="Bonus Ball"
-                    className="w-20 h-20 md:w-24 md:h-24 rounded-full text-2xl md:text-4xl bg-gradient-to-br from-secondary to-secondary-container flex items-center justify-center text-on-secondary font-extrabold font-mono shadow-2xl shadow-secondary/30 border-2 border-white/30 select-none relative"
-                  >
-                    <span className="absolute -top-2 px-1.5 py-0.5 rounded bg-background border border-secondary/50 text-[9px] font-mono uppercase tracking-wider text-secondary">
-                      Bonus
-                    </span>
-                    {formatBall(latestBonus)}
-                  </m.div>
-                )}
+          <div className="bezel-outer">
+            <div className="bezel-inner p-6 md:p-8 text-center space-y-6">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-on-surface-variant">Draw tray</span>
+                <span className="text-xs font-mono text-on-surface-variant tabular-nums">
+                  {odds
+                    ? `${odds.k} ball${odds.k === 1 ? '' : 's'}${bonusEnabled ? ' + 1 bonus' : ''} · pool ${odds.n.toLocaleString()}`
+                    : 'Adjust range'}
+                </span>
               </div>
 
-              {latestDraw.length > 0 && (
-                <div className="mt-10 flex flex-wrap justify-center gap-3 relative z-10">
-                  <button
-                    type="button"
-                    onClick={handleSaveBatch}
-                    disabled={isLatestSaved}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-surface-container-highest text-primary text-xs font-mono font-bold uppercase tracking-wider hover:bg-surface-variant transition-colors border border-primary/20 disabled:opacity-55 disabled:pointer-events-none cursor-pointer"
-                  >
-                    {isLatestSaved ? (
-                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                    ) : (
-                      <Save className="w-3.5 h-3.5" aria-hidden="true" />
-                    )}
-                    {isLatestSaved ? 'Saved' : 'Save Batch'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCopyAll}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-transparent border border-outline-variant/40 text-on-surface-variant text-xs font-mono font-bold uppercase tracking-wider hover:border-primary/50 hover:text-on-surface transition-colors cursor-pointer"
-                    aria-live="polite"
-                  >
-                    {copied ? (
-                      <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                    )}
-                    {copied ? 'Copied' : 'Copy'}
-                  </button>
-                  {latestReceipt && (
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyProof()}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono font-bold uppercase tracking-wider hover:bg-emerald-500/20 transition-colors cursor-pointer"
+              <div className="studio-well py-12 px-5">
+                <div
+                  aria-live="polite"
+                  className="flex flex-wrap justify-center gap-3.5 md:gap-4 min-h-[104px] items-center"
+                >
+                  {latestDraw.length === 0 ? (
+                    <div className="space-y-5 w-full">
+                      <div
+                        className="flex flex-wrap justify-center gap-3 items-center"
+                        aria-hidden="true"
+                      >
+                        {Array.from({ length: Math.min(quantity, 10) }).map((_, idx) => (
+                          <div
+                            key={idx}
+                            className="w-16 h-16 md:w-[74px] md:h-[74px] rounded-full border border-dashed border-white/[0.14] bg-surface-container/50 flex items-center justify-center font-mono text-xs text-on-surface-variant/50 tabular-nums"
+                          >
+                            {String(idx + 1).padStart(2, '0')}
+                          </div>
+                        ))}
+                        {quantity > 10 && (
+                          <div className="px-3 h-16 rounded-full border border-dashed border-white/[0.14] bg-surface-container/50 flex items-center justify-center font-mono text-xs text-on-surface-variant/65">
+                            +{quantity - 10}
+                          </div>
+                        )}
+                        {bonusEnabled && (
+                          <div className="w-16 h-16 md:w-[74px] md:h-[74px] rounded-full border border-dashed border-secondary/45 bg-secondary/10 flex items-center justify-center font-mono text-[10px] text-secondary">
+                            Bonus
+                          </div>
+                        )}
+                      </div>
+                      <p className="text-on-surface-variant text-xs">
+                        Press <kbd className="kbd-cap">Space</kbd> or click Draw numbers to sample.
+                      </p>
+                    </div>
+                  ) : (
+                    latestDraw.map((num, i) => {
+                      const label = formatBall(num);
+                      const isLong = label.length > 4;
+                      return (
+                        <m.div
+                          key={`${drawId}-${i}-${num}`}
+                          initial={{ scale: 0.6, opacity: 0, y: 16 }}
+                          animate={{ scale: 1, opacity: 1, y: 0 }}
+                          transition={{
+                            type: 'spring',
+                            damping: 18,
+                            stiffness: 210,
+                            delay: Math.min(i * 0.05, 0.45),
+                          }}
+                          className={`${
+                            isLong
+                              ? 'px-5 h-16 rounded-xl text-xl md:text-2xl'
+                              : 'w-20 h-20 md:w-[88px] md:h-[88px] rounded-full text-2xl md:text-3xl'
+                          } bg-primary text-on-primary flex items-center justify-center font-bold font-mono tabular-nums shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_8px_24px_-8px_rgba(229,185,78,0.35)] select-none`}
+                        >
+                          {label}
+                        </m.div>
+                      );
+                    })
+                  )}
+                  {latestBonus !== null && (
+                    <m.div
+                      key={`${drawId}-bonus-${latestBonus}`}
+                      initial={{ scale: 0.6, opacity: 0, y: 16 }}
+                      animate={{ scale: 1, opacity: 1, y: 0 }}
+                      transition={{ type: 'spring', damping: 18, stiffness: 210, delay: 0.3 }}
+                      title="Bonus Ball"
+                      className="w-20 h-20 md:w-[88px] md:h-[88px] rounded-full text-2xl md:text-3xl bg-secondary text-on-secondary flex items-center justify-center font-bold font-mono tabular-nums shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_24px_-8px_rgba(212,114,78,0.35)] select-none relative"
                     >
-                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                      {proofCopied ? 'Proof Copied' : `Proof #${latestReceipt.digest.slice(0, 6)}`}
-                    </button>
+                      <span className="absolute -top-2.5 px-1.5 py-0.5 rounded bg-background border border-secondary/50 text-[10px] font-mono text-secondary">
+                        Bonus
+                      </span>
+                      {formatBall(latestBonus)}
+                    </m.div>
                   )}
                 </div>
-              )}
+
+                {latestDraw.length > 0 && (
+                  <div className="mt-8 flex flex-wrap justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleSaveBatch}
+                      disabled={isLatestSaved}
+                      className="btn-secondary px-4 py-2 text-xs"
+                    >
+                      {isLatestSaved ? (
+                        <Check size={14} weight="bold" className="text-primary" aria-hidden="true" />
+                      ) : (
+                        <FloppyDisk size={14} weight="regular" aria-hidden="true" />
+                      )}
+                      {isLatestSaved ? 'Saved' : 'Save batch'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyAll}
+                      className="btn-secondary px-4 py-2 text-xs"
+                      aria-live="polite"
+                    >
+                      {copied ? (
+                        <Check size={14} weight="bold" className="text-primary" aria-hidden="true" />
+                      ) : (
+                        <Copy size={14} weight="regular" aria-hidden="true" />
+                      )}
+                      {copied ? 'Copied' : 'Copy'}
+                    </button>
+                    {latestReceipt && (
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyProof()}
+                        className="btn-secondary px-4 py-2 text-xs text-success border-success/30 hover:border-success/50"
+                      >
+                        <ShieldCheck size={14} weight="regular" aria-hidden="true" />
+                        {proofCopied ? 'Proof copied' : `Proof #${latestReceipt.digest.slice(0, 6)}`}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="space-y-5">
-            <div className="flex justify-between items-end">
-              <h2 className="text-2xl font-bold text-on-surface font-headline">
-                Batch History ({batches.length})
+          <div className="space-y-3.5">
+            <div className="flex justify-between items-center">
+              <h2 className="text-sm font-semibold text-on-surface">
+                Batch history{' '}
+                <span className="font-mono text-on-surface-variant tabular-nums">
+                  ({batches.length})
+                </span>
               </h2>
               {(batches.length > 0 || drawnNumbers.length > 0) && (
                 <button
                   type="button"
                   onClick={onClearHistory}
-                  className="px-4 py-1.5 rounded-full border border-outline-variant/30 text-xs font-bold uppercase tracking-widest hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer"
+                  className="btn-ghost px-2.5 py-1 text-xs"
                 >
-                  Clear History
+                  Clear history
                 </button>
               )}
             </div>
-            <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1 custom-scrollbar">
+            <div className="studio-panel divide-y divide-white/[0.05] max-h-[360px] overflow-y-auto custom-scrollbar">
               {batches.length === 0 ? (
-                <div className="p-8 text-center text-on-surface-variant/65 bg-surface-container rounded-xl border border-dashed border-outline-variant/20 text-sm">
+                <div className="p-8 text-center text-on-surface-variant text-sm">
                   No batches saved yet.
                 </div>
               ) : (
                 batches.map((batch) => (
                   <div
                     key={batch.id}
-                    className="flex items-center justify-between gap-4 p-5 bg-surface-container hover:bg-surface-container-high rounded-xl border border-white/5 transition-colors shadow-md"
+                    className="flex items-center justify-between gap-4 p-4 hover:bg-white/[0.02] transition-colors"
                   >
-                    <div className="flex items-center gap-6 min-w-0 flex-1">
+                    <div className="flex items-center gap-5 min-w-0 flex-1">
                       <div className="text-left shrink-0">
-                        <p className="text-[10px] uppercase tracking-widest text-primary font-bold mb-0.5">
+                        <p className="text-xs font-medium text-on-surface">
                           Batch #{batch.batchNumber}
                         </p>
-                        <p className="text-xs font-semibold text-on-surface">
+                        <p className="text-[11px] font-mono text-on-surface-variant tabular-nums">
                           {new Date(batch.timestamp).toLocaleTimeString([], {
                             hour: '2-digit',
                             minute: '2-digit',
-                          })}
-                        </p>
-                        <p className="text-[10px] font-mono text-on-surface-variant/60">
-                          [{batch.min}..{batch.max}]
+                          })}{' '}
+                          · [{batch.min}..{batch.max}]
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {batch.numbers.map((num, idx) => (
                           <span
                             key={idx}
-                            className="min-w-[32px] h-8 px-2 rounded-full bg-surface-container-lowest border border-white/5 flex items-center justify-center text-xs text-primary font-bold font-mono shadow-sm"
+                            className="min-w-[30px] h-7 px-2 rounded-md bg-surface-container-lowest border border-white/[0.07] flex items-center justify-center text-xs text-primary font-medium font-mono tabular-nums"
                           >
                             {formatBall(num)}
                           </span>
@@ -669,7 +657,7 @@ export default function NumberView({
                         {batch.bonusNumber !== undefined && (
                           <span
                             title="Bonus Ball"
-                            className="min-w-[32px] h-8 px-2 rounded-full bg-secondary/20 border border-secondary/50 flex items-center justify-center text-xs text-secondary font-bold font-mono shadow-sm"
+                            className="min-w-[30px] h-7 px-2 rounded-md bg-secondary/15 border border-secondary/40 flex items-center justify-center text-xs text-secondary font-medium font-mono tabular-nums"
                           >
                             +{formatBall(batch.bonusNumber)}
                           </span>
@@ -681,21 +669,21 @@ export default function NumberView({
                         type="button"
                         onClick={() => void handleCopyBatch(batch)}
                         aria-label={`Copy batch ${batch.batchNumber}`}
-                        className="p-2 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container-lowest cursor-pointer"
+                        className="btn-ghost p-2"
                       >
                         {copiedBatchId === batch.id ? (
-                          <Check className="w-4 h-4 text-primary" aria-hidden="true" />
+                          <Check size={15} weight="bold" className="text-primary" aria-hidden="true" />
                         ) : (
-                          <Copy className="w-4 h-4" aria-hidden="true" />
+                          <Copy size={15} weight="regular" aria-hidden="true" />
                         )}
                       </button>
                       <button
                         type="button"
                         onClick={() => onDeleteBatch(batch.id)}
                         aria-label={`Delete batch ${batch.batchNumber}`}
-                        className="p-2 rounded-lg text-on-surface-variant hover:text-error hover:bg-error/10 cursor-pointer"
+                        className="btn-ghost p-2 hover:text-error"
                       >
-                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        <Trash size={15} weight="regular" aria-hidden="true" />
                       </button>
                     </div>
                   </div>

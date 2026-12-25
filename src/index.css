@@ -3,87 +3,89 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
     @apply bg-background text-on-surface font-sans antialiased selection:bg-primary/25 selection:text-primary;
-    background-color: #0b0b0d;
-    background-image:
-      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(240, 200, 80, 0.11), transparent 60%),
-      radial-gradient(ellipse 55% 40% at 92% 95%, rgba(232, 82, 46, 0.08), transparent 60%),
-      radial-gradient(ellipse 50% 45% at 8% 85%, rgba(240, 200, 80, 0.04), transparent 55%),
-      linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+    background-color: #0c0c0e;
+    background-image: radial-gradient(
+      ellipse 70% 35% at 50% 0%,
+      rgba(229, 185, 78, 0.045),
+      transparent 72%
+    );
     background-attachment: fixed;
+  }
+
+  /* Subtle fixed grain overlay to break digital flatness without scroll repaints */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    pointer-events: none;
+    opacity: 0.024;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 }
 
 @layer components {
-  /* Tier 1: Primary Focal Stage (Hero, Wheel Stage, Draw Tray, Team Board) */
+  /* Double-Bezel (Doppelrand) machined enclosure for focal stages and hero cards */
+  .bezel-outer {
+    @apply rounded-2xl p-1.5 bg-white/[0.025] ring-1 ring-white/[0.07];
+  }
+
+  .bezel-inner {
+    @apply rounded-[10px] bg-surface-container border border-white/[0.05] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)];
+  }
+
+  /* Primary interactive stage (Wheel Stage, Draw Tray, Team Board) */
   .studio-stage {
-    @apply rounded-xl border border-primary/20 relative overflow-hidden;
-    background:
-      radial-gradient(ellipse 70% 55% at 50% 0%, rgba(240, 200, 80, 0.09), transparent 65%),
-      linear-gradient(180deg, #1b1b20 0%, #121215 100%);
+    @apply rounded-2xl bg-surface-container-low border border-white/[0.08] relative overflow-hidden;
     box-shadow:
-      inset 0 1px 0 rgba(240, 200, 80, 0.22),
-      0 24px 60px -18px rgba(0, 0, 0, 0.85);
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 20px 50px -24px rgba(0, 0, 0, 0.78);
   }
 
-  /* Tier 2: Control Rack Panel */
+  /* Control panel surface */
   .studio-panel {
-    @apply bg-[#17171b]/95 border border-white/[0.09] rounded-lg backdrop-blur-sm;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.07),
-      0 14px 32px -14px rgba(0, 0, 0, 0.75);
+    @apply rounded-xl bg-surface-container border border-white/[0.07];
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
 
-  /* Tier 3: Recessed dark instrument well for inputs, readouts, and logs */
+  /* Recessed dark instrument well for inputs, readouts, and logs */
   .studio-well {
-    @apply bg-[#0c0c0e] border border-white/[0.07] rounded-md;
-    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.75);
+    @apply rounded-lg bg-surface-container-lowest border border-white/[0.06];
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
   }
 
-  /* Subtle keyboard / step hint pill */
-  .studio-hint {
-    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary/10 border border-primary/25 text-[11px] font-mono text-primary/95;
+  /* Consistent form input */
+  .input-field {
+    @apply bg-surface-container-lowest border border-white/[0.09] rounded-lg text-on-surface placeholder:text-on-surface-variant/60 outline-none transition-all duration-200 focus:border-primary/55 focus:ring-2 focus:ring-primary/20;
   }
 
-  /* Tactile physical push-button */
-  .studio-btn-primary {
-    @apply bg-gradient-to-b from-primary to-primary-container text-on-primary font-bold rounded-md transition-all cursor-pointer select-none;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.45),
-      0 4px 0 #8d6d19,
-      0 12px 28px -6px rgba(240, 200, 80, 0.3);
-  }
-  .studio-btn-primary:hover:not(:disabled) {
-    filter: brightness(1.07);
-  }
-  .studio-btn-primary:active:not(:disabled) {
-    transform: translateY(2px);
+  /* Tactile primary CTA */
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-primary text-on-primary font-semibold transition-all duration-200 ease-expo hover:brightness-105 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none cursor-pointer select-none whitespace-nowrap;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.35),
-      0 2px 0 #8d6d19,
-      0 4px 12px -4px rgba(240, 200, 80, 0.22);
+      0 1px 2px rgba(0, 0, 0, 0.4);
   }
 
-  /* Vermilion hardware actuator button */
-  .studio-btn-vermilion {
-    @apply bg-gradient-to-b from-secondary to-secondary-container text-on-secondary font-bold rounded-md transition-all cursor-pointer select-none;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.32),
-      0 4px 0 #8f2910,
-      0 12px 28px -6px rgba(232, 82, 46, 0.42);
+  /* Crisp neutral secondary button */
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-surface-container-high border border-white/[0.1] text-on-surface font-medium transition-all duration-200 ease-expo hover:bg-surface-container-highest hover:border-white/[0.18] active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none cursor-pointer select-none whitespace-nowrap;
   }
-  .studio-btn-vermilion:hover:not(:disabled) {
-    filter: brightness(1.07);
+
+  /* Subtle tertiary ghost button */
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg text-on-surface-variant transition-all duration-200 ease-expo hover:text-on-surface hover:bg-white/[0.05] active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none cursor-pointer select-none whitespace-nowrap;
   }
-  .studio-btn-vermilion:active:not(:disabled) {
-    transform: translateY(2px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.2),
-      0 2px 0 #8f2910,
-      0 4px 12px -4px rgba(232, 82, 46, 0.28);
+
+  /* Physical keycap hint */
+  .kbd-cap {
+    @apply inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-surface-container-lowest border border-white/[0.12] font-mono text-[11px] font-medium text-on-surface-variant;
   }
 }
 
@@ -93,14 +95,14 @@
     height: 6px;
   }
   .custom-scrollbar::-webkit-scrollbar-track {
-    background: #0b0b0c;
+    background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #2c2c30;
+    background: #27272e;
     border-radius: 9999px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #f0c850;
+    background: #454552;
   }
 }
 
@@ -117,7 +119,7 @@ body.display-mode .wheel-sidebar {
 
 body.display-mode .wheel-stage {
   grid-column: 1 / -1 !important;
-  min-height: 85vh !important;
+  min-height: 85dvh !important;
 }
 
 body.display-mode main {
@@ -131,15 +133,14 @@ body.display-mode::after {
   left: 50%;
   transform: translateX(-50%);
   padding: 0.45rem 0.9rem;
-  border-radius: 6px;
-  background: rgba(15, 15, 16, 0.92);
-  border: 1px solid rgba(240, 200, 80, 0.28);
-  color: #eceae6;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  border-radius: 8px;
+  background: rgba(18, 18, 21, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f2f0ec;
+  font-family: 'Geist Mono Variable', ui-monospace, monospace;
   font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   pointer-events: none;
   z-index: 60;
   animation: display-hint 4s ease forwards;

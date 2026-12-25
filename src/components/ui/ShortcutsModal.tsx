@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Keyboard, X } from 'lucide-react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { Keyboard, X } from '@phosphor-icons/react';
 
 interface ShortcutsModalProps {
   isOpen: boolean;
@@ -7,76 +7,61 @@ interface ShortcutsModalProps {
 }
 
 const SHORTCUTS = [
-  { keys: ['Space'], desc: 'Spin Wheel or Draw Numbers (when active)' },
-  { keys: ['1', '2', '3', '4'], desc: 'Switch between Dashboard, Wheel, Number, Group' },
+  { keys: ['Space'], desc: 'Spin wheel or draw numbers when active' },
+  { keys: ['1', '2', '3', '4'], desc: 'Switch between Dashboard, Wheel, Number, and Group' },
   { keys: ['F'], desc: 'Toggle Display / Projector Mode' },
-  { keys: ['?'], desc: 'Open or close Keyboard Shortcuts' },
+  { keys: ['?'], desc: 'Open or close keyboard shortcuts' },
   { keys: ['Esc'], desc: 'Close active dialog, drawer, or exit Display Mode' },
 ];
 
 export default function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
-  const closeRef = useRef<HTMLButtonElement | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', onKey, true);
-    return () => document.removeEventListener('keydown', onKey, true);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-[85] flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="shortcuts-title"
-        className="relative z-10 w-full max-w-md rounded-xl bg-surface-container-high border border-white/10 p-6 shadow-2xl space-y-5"
-      >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Keyboard className="w-5 h-5 text-primary" aria-hidden="true" />
-            <h2 id="shortcuts-title" className="text-lg font-bold font-headline text-on-surface">
-              Keyboard Shortcuts
-            </h2>
-          </div>
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            aria-label="Close keyboard shortcuts"
-            className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface cursor-pointer"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <ul className="divide-y divide-outline-variant/15">
-          {SHORTCUTS.map((item) => (
-            <li key={item.desc} className="py-3 flex items-center justify-between gap-4">
-              <span className="text-sm text-on-surface-variant">{item.desc}</span>
-              <div className="flex items-center gap-1 shrink-0">
-                {item.keys.map((k) => (
-                  <kbd
-                    key={k}
-                    className="px-2 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/30 text-xs font-mono font-bold text-primary"
-                  >
-                    {k}
-                  </kbd>
-                ))}
+    <Dialog.Root
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[85] bg-black/70 backdrop-blur-sm" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-[90] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 bezel-outer shadow-2xl focus:outline-none">
+          <div className="bezel-inner p-6 space-y-5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Keyboard size={18} weight="regular" className="text-primary" aria-hidden="true" />
+                <Dialog.Title className="text-base font-semibold tracking-tight text-on-surface">
+                  Keyboard shortcuts
+                </Dialog.Title>
               </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+              <Dialog.Close
+                aria-label="Close keyboard shortcuts"
+                className="btn-ghost w-8 h-8"
+              >
+                <X size={16} weight="bold" aria-hidden="true" />
+              </Dialog.Close>
+            </div>
+
+            <Dialog.Description className="sr-only">
+              List of global keyboard shortcuts for navigating and operating Lucky Draw.
+            </Dialog.Description>
+
+            <ul className="divide-y divide-white/[0.06]">
+              {SHORTCUTS.map((item) => (
+                <li key={item.desc} className="py-3 flex items-center justify-between gap-4">
+                  <span className="text-sm text-on-surface-variant">{item.desc}</span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {item.keys.map((k) => (
+                      <kbd key={k} className="kbd-cap text-on-surface">
+                        {k}
+                      </kbd>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

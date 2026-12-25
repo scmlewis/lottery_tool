@@ -1,24 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { m, AnimatePresence } from 'motion/react';
 import {
+  ArrowCounterClockwise,
+  ArrowsClockwise,
   Check,
-  Download,
+  DownloadSimple,
   Eye,
-  EyeOff,
+  EyeSlash,
   Gauge,
   Gift,
-  Hand,
+  HandGrabbing,
   Minus,
   Plus,
-  RefreshCw,
-  RotateCcw,
   ShieldCheck,
-  Sparkles,
-  Star,
-  Trash2,
-  Upload,
-  UserX,
-} from 'lucide-react';
+  Sparkle,
+  Trash,
+  Trophy,
+  UploadSimple,
+  UserMinus,
+} from '@phosphor-icons/react';
 import { Contestant, PrizeItem, SavedRoster, Settings, WinnerHistoryEntry } from '../types';
 import { useSoundEffects } from '../hooks/useSoundEffects';
 import { useConfetti } from '../hooks/useConfetti';
@@ -128,7 +128,6 @@ export default function WheelView({
     confettiEnabled: settings.confettiEnabled,
   });
 
-  // Only active (non-absent, non-eliminated) contestants appear on the wheel
   const eligibleContestants = useMemo(
     () => contestants.filter((c) => !c.absent && !c.eliminated),
     [contestants]
@@ -142,7 +141,6 @@ export default function WheelView({
     [eligibleContestants]
   );
 
-  // Next unawarded prize in the queue
   const activePrize = useMemo(
     () => prizes.find((p) => p.awardedCount < p.quantity),
     [prizes]
@@ -175,18 +173,15 @@ export default function WheelView({
 
   const handleAbsentAndRespin = useCallback(() => {
     if (!pendingOutcome) return;
-    // Mark absent so they won't be picked again today, without awarding the prize or logging a win
     onToggleAbsent(pendingOutcome.segment.id);
     setPendingOutcome(null);
     setAutoAdvanceRemaining(null);
     clearConfetti();
-    // Re-spin on next frame once absent contestant is filtered out
     setTimeout(() => {
       wheelRef.current?.launchSpin();
     }, 60);
   }, [pendingOutcome, onToggleAbsent, clearConfetti]);
 
-  // Auto-advance commits the pending winner automatically when countdown finishes
   useEffect(() => {
     if (!pendingOutcome || settings.autoAdvanceSeconds <= 0) return;
 
@@ -354,35 +349,36 @@ export default function WheelView({
     <m.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      transition={{ duration: 0.3, ease: 'easeOut' }}
-      className="grid grid-cols-1 lg:grid-cols-12 gap-7"
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
     >
-      {/* Left Hardware Config Rack */}
+      {/* Left Configuration Column */}
       <section className="lg:col-span-4 space-y-5 wheel-sidebar">
         <div className="space-y-1">
-          <h2 className="text-2xl font-extrabold tracking-tight text-on-surface font-headline">
-            Wheel Deck
-          </h2>
-          <p className="text-on-surface-variant text-xs">
+          <h1 className="text-2xl font-semibold tracking-tight text-on-surface">Physics wheel</h1>
+          <p className="text-on-surface-variant text-xs leading-relaxed">
             Pause absent entries without deleting, or queue prizes for multi-round raffles.
           </p>
         </div>
 
-        {/* Prize Queue Panel (Maya — Event MC) */}
+        {/* Prize Queue */}
         <div className="studio-panel p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-primary flex items-center gap-1.5">
-              <Gift className="w-3.5 h-3.5" aria-hidden="true" />
-              Prize Queue ({prizes.length})
+            <span className="text-xs font-medium text-on-surface flex items-center gap-1.5">
+              <Gift size={15} weight="regular" className="text-primary" aria-hidden="true" />
+              Prize queue
+              <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+                ({prizes.length})
+              </span>
             </span>
             {prizes.some((p) => p.awardedCount > 0) && (
               <button
                 type="button"
                 onClick={onResetPrizes}
-                className="text-[10px] font-mono font-bold uppercase tracking-wider text-on-surface-variant hover:text-primary cursor-pointer"
+                className="text-xs font-medium text-on-surface-variant hover:text-primary cursor-pointer transition-colors"
               >
-                Reset Queue
+                Reset
               </button>
             )}
           </div>
@@ -394,30 +390,32 @@ export default function WheelView({
               onChange={(e) => setPrizeTitle(e.target.value)}
               placeholder="Add prize (e.g. Grand Prize)"
               aria-label="Prize title"
-              className="studio-well flex-1 px-3 py-1.5 text-xs text-on-surface placeholder:text-on-surface-variant/55 outline-none focus:border-primary/50"
+              className="input-field flex-1 px-3 py-1.5 text-xs"
             />
             <input
               type="number"
               min={1}
               max={99}
               value={prizeQty}
-              onChange={(e) => setPrizeQty(Math.max(1, Math.min(99, parseInt(e.target.value, 10) || 1)))}
+              onChange={(e) =>
+                setPrizeQty(Math.max(1, Math.min(99, parseInt(e.target.value, 10) || 1)))
+              }
               aria-label="Prize quantity"
               title="Quantity"
-              className="studio-well w-12 px-2 py-1.5 text-xs font-mono text-center text-primary outline-none"
+              className="input-field w-12 px-2 py-1.5 text-xs font-mono text-center text-primary tabular-nums"
             />
             <button
               type="submit"
               disabled={!prizeTitle.trim()}
               aria-label="Add prize to queue"
-              className="px-2.5 py-1.5 rounded bg-primary text-on-primary text-xs font-bold disabled:opacity-40 cursor-pointer"
+              className="btn-primary px-2.5 py-1.5"
             >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <Plus size={14} weight="bold" aria-hidden="true" />
             </button>
           </form>
 
           {prizes.length > 0 && (
-            <ul className="space-y-1.5 max-h-[130px] overflow-y-auto custom-scrollbar">
+            <ul className="space-y-1.5 max-h-[132px] overflow-y-auto custom-scrollbar">
               {prizes.map((p) => {
                 const isDone = p.awardedCount >= p.quantity;
                 const isCurrent = activePrize?.id === p.id;
@@ -425,26 +423,26 @@ export default function WheelView({
                   <li
                     key={p.id}
                     className={`studio-well px-3 py-2 flex items-center justify-between gap-2 text-xs ${
-                      isCurrent ? 'border-primary/50' : ''
-                    } ${isDone ? 'opacity-50 line-through' : ''}`}
+                      isCurrent ? 'border-primary/40' : ''
+                    } ${isDone ? 'opacity-45 line-through' : ''}`}
                   >
-                    <span className="truncate font-medium text-on-surface">
+                    <span className="truncate font-medium text-on-surface flex items-center gap-2">
                       {isCurrent && (
-                        <span className="inline-block w-1.5 h-1.5 rounded-full bg-secondary mr-1.5 align-middle" />
+                        <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
                       )}
-                      {p.title}
+                      <span className="truncate">{p.title}</span>
                     </span>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono text-[10px] text-primary">
+                      <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
                         {p.awardedCount}/{p.quantity}
                       </span>
                       <button
                         type="button"
                         onClick={() => onDeletePrize(p.id)}
                         aria-label={`Remove prize ${p.title}`}
-                        className="text-on-surface-variant hover:text-error cursor-pointer"
+                        className="text-on-surface-variant/70 hover:text-error cursor-pointer transition-colors"
                       >
-                        <Trash2 className="w-3 h-3" aria-hidden="true" />
+                        <Trash size={13} weight="regular" aria-hidden="true" />
                       </button>
                     </div>
                   </li>
@@ -463,22 +461,26 @@ export default function WheelView({
           disabled={isSpinning}
         />
 
+        {/* Entries Panel */}
         <div className="studio-panel p-5 space-y-5">
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-primary">
-                Entries ({eligibleContestants.length}/{contestants.length} active)
+              <span className="text-xs font-medium text-on-surface">
+                Entries{' '}
+                <span className="font-mono text-on-surface-variant tabular-nums">
+                  ({eligibleContestants.length}/{contestants.length})
+                </span>
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 {eliminatedCount > 0 && (
                   <button
                     type="button"
                     disabled={isSpinning}
                     onClick={onRestoreEliminated}
-                    className="inline-flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-wider text-primary hover:brightness-110 disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:brightness-110 disabled:opacity-40 cursor-pointer"
                     title="Restore all drawn winners back onto the wheel"
                   >
-                    <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                    <ArrowCounterClockwise size={13} weight="bold" aria-hidden="true" />
                     Restore ({eliminatedCount})
                   </button>
                 )}
@@ -487,7 +489,7 @@ export default function WheelView({
                     type="button"
                     disabled={isSpinning}
                     onClick={onClearContestants}
-                    className="text-[10px] font-mono font-bold uppercase tracking-wider text-error/85 hover:text-error disabled:opacity-40 cursor-pointer"
+                    className="text-xs font-medium text-error/85 hover:text-error disabled:opacity-40 cursor-pointer"
                   >
                     Clear
                   </button>
@@ -497,15 +499,15 @@ export default function WheelView({
 
             <div className="space-y-1.5 max-h-[240px] overflow-y-auto pr-1 custom-scrollbar">
               {contestants.length === 0 ? (
-                <div className="studio-well text-xs text-on-surface-variant/75 py-5 px-4 text-center space-y-3">
-                  <p>No entries yet. Add names below or try a starter pack.</p>
+                <div className="studio-well text-xs text-on-surface-variant py-6 px-4 text-center space-y-3">
+                  <p>No entries yet. Add names below or load a sample raffle.</p>
                   <button
                     type="button"
                     onClick={handleLoadSampleEvent}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary/15 border border-primary/35 text-primary text-[11px] font-mono font-bold uppercase tracking-wider hover:bg-primary/25 cursor-pointer"
+                    className="btn-secondary px-3 py-1.5 text-xs"
                   >
-                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                    Load Sample Raffle (12)
+                    <Sparkle size={14} weight="regular" className="text-primary" aria-hidden="true" />
+                    Load sample raffle (12)
                   </button>
                 </div>
               ) : (
@@ -529,12 +531,12 @@ export default function WheelView({
                           {item.name}
                         </span>
                         {item.eliminated && (
-                          <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-primary/15 text-primary shrink-0">
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-primary/15 text-primary shrink-0">
                             Won
                           </span>
                         )}
                         {item.absent && !item.eliminated && (
-                          <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-white/10 text-on-surface-variant shrink-0">
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.07] text-on-surface-variant shrink-0">
                             Paused
                           </span>
                         )}
@@ -544,18 +546,20 @@ export default function WheelView({
                           type="button"
                           disabled={isSpinning || Boolean(item.eliminated)}
                           onClick={() => onToggleAbsent(item.id)}
-                          aria-label={item.absent ? `Restore ${item.name}` : `Pause ${item.name} (absent)`}
+                          aria-label={
+                            item.absent ? `Restore ${item.name}` : `Pause ${item.name} (absent)`
+                          }
                           title={item.absent ? 'Include in wheel' : 'Mark absent / pause'}
-                          className={`w-6 h-6 rounded border flex items-center justify-center disabled:opacity-30 cursor-pointer ${
+                          className={`w-6 h-6 rounded-md border flex items-center justify-center disabled:opacity-30 cursor-pointer transition-colors ${
                             item.absent
                               ? 'bg-secondary/15 border-secondary/40 text-secondary'
-                              : 'bg-surface-container border-white/[0.06] text-on-surface-variant hover:text-primary'
+                              : 'bg-surface-container border-white/[0.06] text-on-surface-variant hover:text-on-surface'
                           }`}
                         >
                           {item.absent ? (
-                            <EyeOff className="w-3 h-3" aria-hidden="true" />
+                            <EyeSlash size={13} weight="regular" aria-hidden="true" />
                           ) : (
-                            <Eye className="w-3 h-3" aria-hidden="true" />
+                            <Eye size={13} weight="regular" aria-hidden="true" />
                           )}
                         </button>
                         <button
@@ -563,13 +567,13 @@ export default function WheelView({
                           disabled={isSpinning || weight <= 1 || inactive}
                           onClick={() => onUpdateWeight(item.id, weight - 1)}
                           aria-label={`Decrease weight for ${item.name}`}
-                          className="w-6 h-6 rounded bg-surface-container border border-white/[0.06] flex items-center justify-center text-on-surface-variant hover:text-primary disabled:opacity-30 cursor-pointer"
+                          className="w-6 h-6 rounded-md bg-surface-container border border-white/[0.06] flex items-center justify-center text-on-surface-variant hover:text-on-surface disabled:opacity-30 cursor-pointer"
                         >
-                          <Minus className="w-3 h-3" aria-hidden="true" />
+                          <Minus size={12} weight="bold" aria-hidden="true" />
                         </button>
                         <span
-                          className={`text-xs font-mono font-bold min-w-[24px] text-center tabular-nums ${
-                            weight > 1 ? 'text-primary' : 'text-on-surface-variant/70'
+                          className={`text-xs font-mono font-medium min-w-[24px] text-center tabular-nums ${
+                            weight > 1 ? 'text-primary' : 'text-on-surface-variant'
                           }`}
                         >
                           {weight}x
@@ -579,19 +583,19 @@ export default function WheelView({
                           disabled={isSpinning || weight >= 100 || inactive}
                           onClick={() => onUpdateWeight(item.id, weight + 1)}
                           aria-label={`Increase weight for ${item.name}`}
-                          className="w-6 h-6 rounded bg-surface-container border border-white/[0.06] flex items-center justify-center text-on-surface-variant hover:text-primary disabled:opacity-30 cursor-pointer"
+                          className="w-6 h-6 rounded-md bg-surface-container border border-white/[0.06] flex items-center justify-center text-on-surface-variant hover:text-on-surface disabled:opacity-30 cursor-pointer"
                         >
-                          <Plus className="w-3 h-3" aria-hidden="true" />
+                          <Plus size={12} weight="bold" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           disabled={isSpinning}
                           onClick={() => onDeleteContestant(item.id)}
-                          className="text-error/75 hover:text-error disabled:opacity-30 cursor-pointer p-1 rounded hover:bg-error/10 ml-0.5"
+                          className="text-on-surface-variant/70 hover:text-error disabled:opacity-30 cursor-pointer p-1 rounded hover:bg-error/10 ml-0.5 transition-colors"
                           title="Delete permanently"
                           aria-label={`Remove ${item.name}`}
                         >
-                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <Trash size={14} weight="regular" aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -607,7 +611,7 @@ export default function WheelView({
                 value={newItemName}
                 onChange={(e) => setNewItemName(e.target.value)}
                 disabled={isSpinning}
-                className="studio-well w-full py-3 pl-3.5 pr-12 text-on-surface placeholder:text-on-surface-variant/55 focus:ring-1 focus:ring-primary/50 focus:border-primary/50 outline-none text-sm disabled:opacity-50"
+                className="input-field w-full py-2.5 pl-3.5 pr-11 text-sm disabled:opacity-50"
                 placeholder="Add a name (or Alice * 2)..."
                 aria-label="Add a contestant name"
                 type="text"
@@ -616,28 +620,25 @@ export default function WheelView({
                 type="submit"
                 disabled={isSpinning || !newItemName.trim()}
                 aria-label="Add contestant"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded bg-primary text-on-primary flex items-center justify-center hover:brightness-110 active:translate-y-[1px] disabled:opacity-40 cursor-pointer"
+                className="btn-primary absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7"
               >
-                <Plus className="w-4 h-4" aria-hidden="true" />
+                <Plus size={14} weight="bold" aria-hidden="true" />
               </button>
             </div>
           </form>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label
-                htmlFor="wheel-bulk"
-                className="block text-[11px] font-mono font-bold uppercase tracking-wider text-on-surface-variant"
-              >
-                Bulk Paste / Import
+              <label htmlFor="wheel-bulk" className="block text-xs font-medium text-on-surface-variant">
+                Bulk paste or import
               </label>
               <button
                 type="button"
                 disabled={isSpinning}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1 text-[11px] font-mono font-bold uppercase tracking-wider text-primary hover:brightness-110 disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:brightness-110 disabled:opacity-40 cursor-pointer"
               >
-                <Upload className="w-3 h-3" aria-hidden="true" />
+                <UploadSimple size={13} weight="bold" aria-hidden="true" />
                 TXT / CSV
               </button>
               <input
@@ -657,18 +658,18 @@ export default function WheelView({
               value={bulkText}
               disabled={isSpinning}
               onChange={(e) => setBulkText(e.target.value)}
-              className="studio-well w-full p-3 text-on-surface placeholder:text-on-surface-variant/55 focus:ring-1 focus:ring-primary/50 focus:border-primary/50 min-h-[76px] resize-none outline-none text-sm custom-scrollbar disabled:opacity-50"
+              className="input-field w-full p-3 min-h-[76px] resize-none text-sm custom-scrollbar disabled:opacity-50"
               placeholder="One name per line, or comma-separated..."
             />
             <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-mono text-on-surface-variant/70">
+              <span className="text-xs font-mono text-on-surface-variant tabular-nums">
                 {bulkEntries.length} ready
               </span>
               <button
                 type="button"
                 onClick={handleBulkAdd}
                 disabled={isSpinning || bulkEntries.length === 0}
-                className="px-3.5 py-1.5 rounded-md bg-surface-container-highest text-primary text-xs font-mono font-bold uppercase tracking-wider border border-primary/20 hover:bg-surface-variant disabled:opacity-40 cursor-pointer"
+                className="btn-secondary px-3 py-1.5 text-xs"
               >
                 Add all
               </button>
@@ -676,25 +677,29 @@ export default function WheelView({
           </div>
         </div>
 
+        {/* Winner Log */}
         <div className="studio-panel p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-[11px] font-mono font-bold uppercase tracking-wider text-primary">
-              Winner Log ({winnerHistory.length})
-            </h3>
+            <h2 className="text-xs font-medium text-on-surface">
+              Winner log{' '}
+              <span className="font-mono text-on-surface-variant tabular-nums">
+                ({winnerHistory.length})
+              </span>
+            </h2>
             {winnerHistory.length > 0 && (
               <button
                 type="button"
                 onClick={handleExportWinners}
-                className="inline-flex items-center gap-1 text-[11px] font-mono font-bold uppercase tracking-wider text-on-surface-variant hover:text-primary cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-on-surface-variant hover:text-primary cursor-pointer transition-colors"
               >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <DownloadSimple size={14} weight="regular" aria-hidden="true" />
                 CSV
               </button>
             )}
           </div>
           <div className="studio-well p-3 space-y-2 max-h-[180px] overflow-y-auto custom-scrollbar">
             {winnerHistory.length === 0 ? (
-              <div className="text-xs text-on-surface-variant/60 py-2 text-center">No spins yet.</div>
+              <div className="text-xs text-on-surface-variant/70 py-2 text-center">No spins yet.</div>
             ) : (
               winnerHistory.map((h, i) => {
                 const timeStr = new Date(h.timestamp).toLocaleTimeString([], {
@@ -708,18 +713,18 @@ export default function WheelView({
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${
-                          i === 0 ? 'bg-secondary shadow-[0_0_6px_rgba(232,82,46,0.8)]' : 'bg-primary/40'
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                          i === 0 ? 'bg-primary' : 'bg-white/25'
                         }`}
                       />
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-on-surface truncate">{h.name}</p>
+                        <p className="text-sm font-medium text-on-surface truncate">{h.name}</p>
                         {h.prize && (
-                          <p className="text-[10px] font-mono text-primary truncate">{h.prize}</p>
+                          <p className="text-[11px] font-mono text-primary/90 truncate">{h.prize}</p>
                         )}
                       </div>
                     </div>
-                    <span className="text-[10px] font-mono text-on-surface-variant/70 shrink-0 tabular-nums">
+                    <span className="text-[11px] font-mono text-on-surface-variant/75 shrink-0 tabular-nums">
                       {timeStr}
                     </span>
                   </div>
@@ -730,228 +735,216 @@ export default function WheelView({
         </div>
       </section>
 
-      {/* Right Precision Physics Stage (Tier 1 Focal Surface) */}
-      <section className="lg:col-span-8 order-first lg:order-none studio-stage p-6 md:p-8 flex flex-col items-center justify-between wheel-stage min-h-[620px]">
-        <div
-          className={`pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] rounded-full blur-[110px] transition-all duration-700 ${
-            isSpinning ? 'bg-secondary/20 scale-110' : 'bg-primary/10 scale-100'
-          }`}
-          aria-hidden="true"
-        />
-        <div className="sr-only" aria-live="assertive">
-          {pendingOutcome ? `Winner selected: ${pendingOutcome.segment.name}` : ''}
-        </div>
+      {/* Right Machined Wheel Stage */}
+      <section className="lg:col-span-8 order-first lg:order-none bezel-outer wheel-stage">
+        <div className="bezel-inner p-6 md:p-8 flex flex-col items-center justify-between min-h-[620px] relative overflow-hidden">
+          <div className="sr-only" aria-live="assertive">
+            {pendingOutcome ? `Winner selected: ${pendingOutcome.segment.name}` : ''}
+          </div>
 
-        <div className="w-full space-y-3 mb-4 relative z-10">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-mono uppercase tracking-[0.16em] text-on-surface-variant">
-              Stage 01 // Physics Wheel
-            </span>
-            {segments.length === 0 ? (
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-primary bg-primary/10 border border-primary/30 px-2.5 py-0.5 rounded-sm">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-                Step 1: Add entries on left
-              </span>
-            ) : isSpinning ? (
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-secondary bg-secondary/15 border border-secondary/35 px-2.5 py-0.5 rounded-sm">
-                <span className="w-1.5 h-1.5 rounded-full bg-secondary animate-ping" />
-                In Motion
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 rounded-sm">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                Ready · {segments.length} on wheel
-              </span>
+          <div className="w-full space-y-3 mb-4 relative z-10">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-on-surface-variant">Wheel stage</span>
+              {segments.length === 0 ? (
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono text-primary">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                  Add entries to begin
+                </span>
+              ) : isSpinning ? (
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono text-primary">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
+                  Spinning
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono text-on-surface-variant tabular-nums">
+                  <span className="w-1.5 h-1.5 rounded-full bg-success" />
+                  {segments.length} eligible
+                </span>
+              )}
+            </div>
+
+            {activePrize && (
+              <div className="studio-well border-primary/30 px-4 py-2.5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Gift size={15} weight="regular" className="text-primary shrink-0" aria-hidden="true" />
+                  <span className="text-xs text-on-surface-variant shrink-0">Drawing for</span>
+                  <span className="text-sm font-semibold text-on-surface truncate">
+                    {activePrize.title}
+                  </span>
+                </div>
+                <span className="text-xs font-mono text-primary shrink-0 tabular-nums">
+                  {activePrize.quantity - activePrize.awardedCount} left
+                </span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="studio-well px-3.5 py-2 flex items-center justify-between">
+                <span className="text-xs text-on-surface-variant flex items-center gap-1.5">
+                  <Gauge size={14} weight="regular" className="text-primary" aria-hidden="true" />
+                  Speed
+                </span>
+                <span className="font-mono text-xs font-medium text-on-surface tabular-nums">
+                  <span ref={rpmReadoutRef}>000</span> RPM
+                </span>
+              </div>
+              <div className="studio-well px-3.5 py-2 flex items-center justify-between sm:col-span-2 gap-3">
+                <span className="text-xs text-on-surface-variant shrink-0">Pointer</span>
+                <span
+                  ref={needleReadoutRef}
+                  className="font-mono text-xs font-medium text-primary truncate"
+                >
+                  {segments[0]?.name ?? '—'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Winner Overlay Dialog */}
+          <AnimatePresence>
+            {pendingOutcome && (
+              <m.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="wheel-winner-title"
+                initial={{ scale: 0.94, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.94, opacity: 0 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="absolute inset-0 z-40 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm rounded-[10px]"
+              >
+                <div className="bezel-outer max-w-sm w-full shadow-2xl">
+                  <div className="bezel-inner px-7 py-6 text-center space-y-4">
+                    <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/30 text-primary flex items-center justify-center mx-auto">
+                      <Trophy size={22} weight="fill" aria-hidden="true" />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-xs font-mono text-on-surface-variant">
+                        {pendingOutcome.prize ? pendingOutcome.prize.title : 'Selected outcome'}
+                      </span>
+                      <h3
+                        id="wheel-winner-title"
+                        className="text-3xl font-semibold text-primary tracking-tight break-words"
+                      >
+                        {pendingOutcome.segment.name}
+                      </h3>
+                    </div>
+
+                    {pendingOutcome.receipt && (
+                      <div className="studio-well px-3 py-2 flex items-center justify-between gap-2 text-xs font-mono">
+                        <span className="inline-flex items-center gap-1.5 text-success truncate">
+                          <ShieldCheck size={14} weight="regular" className="shrink-0" aria-hidden="true" />
+                          #{pendingOutcome.receipt.digest}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyProof()}
+                          className="text-on-surface hover:text-primary shrink-0 cursor-pointer inline-flex items-center gap-1 transition-colors"
+                        >
+                          {proofCopied && <Check size={12} weight="bold" aria-hidden="true" />}
+                          {proofCopied ? 'Copied' : 'Copy proof'}
+                        </button>
+                      </div>
+                    )}
+
+                    {autoAdvanceRemaining !== null && autoAdvanceRemaining > 0 && (
+                      <p className="text-on-surface-variant text-xs font-mono tabular-nums">
+                        Auto-accepting in {autoAdvanceRemaining}s
+                      </p>
+                    )}
+
+                    <div className="space-y-2 pt-1">
+                      <button
+                        ref={acceptBtnRef}
+                        type="button"
+                        onClick={() => commitOutcome(pendingOutcome)}
+                        className="btn-primary w-full py-2.5 text-sm"
+                      >
+                        {pendingOutcome.prize ? 'Accept & award prize' : 'Accept outcome'}
+                      </button>
+                      {segments.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={handleAbsentAndRespin}
+                          className="btn-secondary w-full py-2 text-xs"
+                        >
+                          <UserMinus size={14} weight="regular" aria-hidden="true" />
+                          Absent — pause &amp; re-spin
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </m.div>
+            )}
+          </AnimatePresence>
+
+          <div className="w-full flex flex-col items-center justify-center my-2 relative z-10">
+            <PhysicsWheelCanvas
+              ref={wheelRef}
+              segments={segments}
+              theme={settings.wheelTheme}
+              isSpinning={isSpinning}
+              onSpinStart={handleSpinStart}
+              onPegCross={handlePegCross}
+              onTelemetry={handleTelemetry}
+              onSpinComplete={handleSpinComplete}
+            />
+            {!isSpinning && !pendingOutcome && segments.length > 0 && (
+              <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-on-surface-variant pointer-events-none">
+                <HandGrabbing size={14} weight="regular" className="text-primary" aria-hidden="true" />
+                Drag and flick the rim to spin, or press <kbd className="kbd-cap">Space</kbd>
+              </p>
             )}
           </div>
 
-          {activePrize && (
-            <div className="studio-well border-primary/35 px-4 py-2.5 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <Gift className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                <span className="text-[10px] font-mono uppercase tracking-wider text-on-surface-variant shrink-0">
-                  Now Drawing
+          <div className="w-full space-y-4 pt-5 border-t border-white/[0.06] relative z-10">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="flex items-center gap-2 text-xs text-on-surface-variant">
+                <span>
+                  Shortcut: <kbd className="kbd-cap">Space</kbd> to spin,{' '}
+                  <kbd className="kbd-cap">F</kbd> for display mode
                 </span>
-                <span className="text-sm font-bold text-primary truncate">{activePrize.title}</span>
               </div>
-              <span className="text-xs font-mono font-bold text-on-surface-variant shrink-0">
-                {activePrize.quantity - activePrize.awardedCount} left
-              </span>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="studio-well px-3.5 py-2.5 flex items-center justify-between">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-on-surface-variant flex items-center gap-1.5">
-                <Gauge className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-                Velocity
-              </span>
-              <span className="font-mono text-sm font-bold text-primary tabular-nums">
-                <span ref={rpmReadoutRef}>000</span> RPM
-              </span>
-            </div>
-            <div className="studio-well px-3.5 py-2.5 flex items-center justify-between sm:col-span-2 gap-3">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-secondary shrink-0">
-                Needle
-              </span>
-              <span
-                ref={needleReadoutRef}
-                className="font-mono text-sm font-bold text-on-surface truncate"
+              <button
+                type="button"
+                onClick={triggerSpin}
+                disabled={isSpinning || Boolean(pendingOutcome) || segments.length === 0}
+                className="btn-primary px-7 py-3 text-sm w-full sm:w-auto"
               >
-                {segments[0]?.name ?? '—'}
-              </span>
+                <ArrowsClockwise
+                  size={16}
+                  weight="bold"
+                  className={isSpinning ? 'animate-spin' : ''}
+                  aria-hidden="true"
+                />
+                {isSpinning ? 'Spinning...' : 'Spin wheel'}
+              </button>
             </div>
-          </div>
-        </div>
 
-        {/* Winner Overlay Dialog with Accept vs Absent/Re-Spin + SHA-256 Proof */}
-        <AnimatePresence>
-          {pendingOutcome && (
-            <m.div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="wheel-winner-title"
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="absolute inset-0 z-40 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs rounded-lg"
-            >
-              <div className="studio-panel bg-surface-container-high border-primary/40 px-7 py-6 text-center max-w-sm w-full space-y-4">
-                <div className="w-12 h-12 rounded-full bg-primary/15 border border-primary/40 text-primary flex items-center justify-center mx-auto">
-                  <Star className="w-6 h-6 fill-primary" aria-hidden="true" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-secondary">
-                    {pendingOutcome.prize ? pendingOutcome.prize.title : 'Selected Outcome'}
-                  </span>
-                  <h3
-                    id="wheel-winner-title"
-                    className="text-3xl font-black text-primary font-headline mt-1 tracking-tight break-words"
-                  >
-                    {pendingOutcome.segment.name}
-                  </h3>
-                </div>
-
-                {pendingOutcome.receipt && (
-                  <div className="studio-well px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-mono">
-                    <span className="inline-flex items-center gap-1.5 text-emerald-400 truncate">
-                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      #{pendingOutcome.receipt.digest}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyProof()}
-                      className="text-primary hover:underline shrink-0 cursor-pointer inline-flex items-center gap-1"
-                    >
-                      {proofCopied ? <Check className="w-3 h-3" aria-hidden="true" /> : null}
-                      {proofCopied ? 'Copied' : 'Copy Proof'}
-                    </button>
-                  </div>
-                )}
-
-                {autoAdvanceRemaining !== null && autoAdvanceRemaining > 0 && (
-                  <p className="text-primary/80 text-[11px] font-mono uppercase tracking-wider">
-                    Auto-accepting in {autoAdvanceRemaining}s
-                  </p>
-                )}
-
-                <div className="space-y-2 pt-1">
-                  <button
-                    ref={acceptBtnRef}
-                    type="button"
-                    onClick={() => commitOutcome(pendingOutcome)}
-                    className="studio-btn-primary w-full py-2.5 text-xs uppercase tracking-widest"
-                  >
-                    {pendingOutcome.prize ? 'Accept & Award Prize' : 'Accept Outcome'}
-                  </button>
-                  {segments.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={handleAbsentAndRespin}
-                      className="w-full py-2 rounded-md border border-white/[0.12] bg-surface-container text-on-surface-variant hover:text-secondary hover:border-secondary/40 text-xs font-mono font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                    >
-                      <UserX className="w-3.5 h-3.5" aria-hidden="true" />
-                      Absent — Pause &amp; Re-Spin
-                    </button>
-                  )}
-                </div>
+            <dl className="grid grid-cols-3 gap-2.5 text-center">
+              <div className="studio-well py-2.5 px-3">
+                <dt className="text-[11px] text-on-surface-variant">Total spins</dt>
+                <dd className="text-base font-semibold font-mono text-on-surface tabular-nums mt-0.5">
+                  {totalSpins.toLocaleString()}
+                </dd>
               </div>
-            </m.div>
-          )}
-        </AnimatePresence>
-
-        <div className="w-full flex flex-col items-center justify-center my-2 relative z-10">
-          <PhysicsWheelCanvas
-            ref={wheelRef}
-            segments={segments}
-            theme={settings.wheelTheme}
-            isSpinning={isSpinning}
-            onSpinStart={handleSpinStart}
-            onPegCross={handlePegCross}
-            onTelemetry={handleTelemetry}
-            onSpinComplete={handleSpinComplete}
-          />
-          {!isSpinning && !pendingOutcome && segments.length > 0 && (
-            <div className="mt-2 studio-hint pointer-events-none">
-              <Hand className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Drag &amp; flick rim to spin manually, or press Space</span>
-            </div>
-          )}
-        </div>
-
-        <div className="w-full space-y-5 pt-4 border-t border-white/[0.06]">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2 text-xs text-on-surface-variant">
-              <Hand className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-              <span>
-                Flick the wheel directly, or press{' '}
-                <kbd className="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-white/10 font-mono text-[11px] text-primary">
-                  Space
-                </kbd>
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={triggerSpin}
-              disabled={isSpinning || Boolean(pendingOutcome) || segments.length === 0}
-              className="studio-btn-vermilion px-8 py-3.5 text-sm uppercase tracking-wider inline-flex items-center gap-2.5 disabled:opacity-40 disabled:pointer-events-none w-full sm:w-auto justify-center"
-            >
-              <RefreshCw
-                className={`w-4 h-4 ${isSpinning ? 'animate-spin' : ''}`}
-                aria-hidden="true"
-              />
-              {isSpinning ? 'Spinning...' : 'Spin Wheel'}
-            </button>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="studio-well py-2.5 px-3">
-              <p className="text-[10px] font-mono uppercase tracking-wider text-on-surface-variant">
-                Total Spins
-              </p>
-              <p className="text-lg font-bold font-mono text-on-surface tabular-nums mt-0.5">
-                {totalSpins.toLocaleString()}
-              </p>
-            </div>
-            <div className="studio-well py-2.5 px-3">
-              <p className="text-[10px] font-mono uppercase tracking-wider text-on-surface-variant">
-                Winners
-              </p>
-              <p className="text-lg font-bold font-mono text-secondary tabular-nums mt-0.5">
-                {winnerHistory.length.toLocaleString()}
-              </p>
-            </div>
-            <div className="studio-well py-2.5 px-3">
-              <p className="text-[10px] font-mono uppercase tracking-wider text-on-surface-variant">
-                Latest
-              </p>
-              <p
-                className="text-lg font-bold text-primary truncate mt-0.5"
-                title={winnerHistory[0]?.name || 'None'}
-              >
-                {winnerHistory[0]?.name || '—'}
-              </p>
-            </div>
+              <div className="studio-well py-2.5 px-3">
+                <dt className="text-[11px] text-on-surface-variant">Winners</dt>
+                <dd className="text-base font-semibold font-mono text-on-surface tabular-nums mt-0.5">
+                  {winnerHistory.length.toLocaleString()}
+                </dd>
+              </div>
+              <div className="studio-well py-2.5 px-3">
+                <dt className="text-[11px] text-on-surface-variant">Latest</dt>
+                <dd
+                  className="text-base font-semibold text-primary truncate mt-0.5"
+                  title={winnerHistory[0]?.name || 'None'}
+                >
+                  {winnerHistory[0]?.name || '—'}
+                </dd>
+              </div>
+            </dl>
           </div>
         </div>
       </section>

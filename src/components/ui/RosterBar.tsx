@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bookmark, Plus, Trash2, Users } from 'lucide-react';
+import { BookmarkSimple, Plus, Trash, Users } from '@phosphor-icons/react';
 import { SavedRoster } from '../../types';
 
 interface RosterBarProps {
@@ -33,18 +33,21 @@ export default function RosterBar({
   return (
     <div className="studio-panel p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-bold uppercase tracking-widest text-primary flex items-center gap-1.5">
-          <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
-          Saved Rosters ({rosters.length})
+        <span className="text-xs font-medium text-on-surface flex items-center gap-1.5">
+          <BookmarkSimple size={15} weight="regular" className="text-primary" aria-hidden="true" />
+          Saved rosters
+          <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+            ({rosters.length})
+          </span>
         </span>
         <button
           type="button"
           disabled={disabled || currentMembers.length === 0}
           onClick={() => setSaving((prev) => !prev)}
-          className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-primary hover:brightness-110 disabled:opacity-40 cursor-pointer"
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:brightness-110 disabled:opacity-40 cursor-pointer transition-colors"
         >
-          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          {saving ? 'Cancel' : 'Save Current'}
+          <Plus size={14} weight="bold" aria-hidden="true" />
+          {saving ? 'Cancel' : 'Save current'}
         </button>
       </div>
 
@@ -56,12 +59,12 @@ export default function RosterBar({
             onChange={(e) => setRosterName(e.target.value)}
             placeholder="Roster name (e.g. Class 3B)"
             aria-label="Roster name"
-            className="flex-1 bg-surface-container-lowest border border-outline-variant/20 rounded-md px-3 py-1.5 text-xs text-on-surface outline-none focus:border-primary/50"
+            className="input-field flex-1 px-3 py-1.5 text-xs"
           />
           <button
             type="submit"
             disabled={!rosterName.trim()}
-            className="px-3 py-1.5 rounded-md bg-primary text-on-primary text-xs font-bold uppercase tracking-wider disabled:opacity-40 cursor-pointer"
+            className="btn-primary px-3 py-1.5 text-xs"
           >
             Save
           </button>
@@ -69,34 +72,36 @@ export default function RosterBar({
       )}
 
       {rosters.length === 0 ? (
-        <p className="text-xs text-on-surface-variant/60">
-          Save a list here to reuse it across both Wheel and Group modes.
+        <p className="text-xs text-on-surface-variant leading-relaxed">
+          Save a list here to reuse it across Wheel and Group modes.
         </p>
       ) : (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {rosters.map((roster) => (
             <div
               key={roster.id}
-              className="inline-flex items-center gap-1.5 rounded-full bg-surface-container-highest/80 border border-white/5 pl-3 pr-1.5 py-1 text-xs"
+              className="inline-flex items-center gap-1 rounded-lg bg-surface-container-lowest border border-white/[0.08] pl-2.5 pr-1 py-1 text-xs"
             >
               <button
                 type="button"
                 disabled={disabled}
                 onClick={() => onLoadRoster(roster.members, roster.name)}
-                className="inline-flex items-center gap-1.5 text-on-surface hover:text-primary font-medium disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-on-surface hover:text-primary font-medium disabled:opacity-40 cursor-pointer transition-colors"
                 title={`Load ${roster.name} (${roster.members.length} members)`}
               >
-                <Users className="w-3 h-3 text-primary/80" aria-hidden="true" />
+                <Users size={13} weight="regular" className="text-on-surface-variant" aria-hidden="true" />
                 <span>{roster.name}</span>
-                <span className="text-[10px] text-on-surface-variant font-mono">({roster.members.length})</span>
+                <span className="text-[10px] text-on-surface-variant font-mono tabular-nums">
+                  {roster.members.length}
+                </span>
               </button>
               <button
                 type="button"
                 onClick={() => onDeleteRoster(roster.id)}
                 aria-label={`Delete roster ${roster.name}`}
-                className="p-1 rounded-full text-on-surface-variant/60 hover:text-error cursor-pointer"
+                className="p-1 rounded text-on-surface-variant/65 hover:text-error cursor-pointer transition-colors"
               >
-                <Trash2 className="w-3 h-3" aria-hidden="true" />
+                <Trash size={12} weight="regular" aria-hidden="true" />
               </button>
             </div>
           ))}
