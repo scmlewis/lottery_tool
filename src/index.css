@@ -3,106 +3,56 @@
 @tailwind utilities;
 
 @layer base {
-  html {
-    scroll-behavior: smooth;
-  }
-
   body {
-    @apply bg-background text-on-surface font-sans antialiased selection:bg-primary/25 selection:text-primary;
-    background-color: #0c0c0e;
-    background-image: radial-gradient(
-      ellipse 70% 35% at 50% 0%,
-      rgba(229, 185, 78, 0.045),
-      transparent 72%
-    );
+    @apply bg-background text-on-surface font-sans antialiased selection:bg-secondary/30 selection:text-on-surface;
+    background-color: #090909;
+    background-image:
+      radial-gradient(ellipse 65% 45% at 50% -8%, rgba(255, 77, 46, 0.08), transparent 65%),
+      radial-gradient(ellipse 50% 40% at 85% 95%, rgba(245, 243, 239, 0.035), transparent 60%);
     background-attachment: fixed;
-  }
-
-  /* Subtle fixed grain overlay to break digital flatness without scroll repaints */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 45;
-    pointer-events: none;
-    opacity: 0.024;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 }
 
 @layer components {
-  /* Double-Bezel (Doppelrand) machined enclosure for focal stages and hero cards */
-  .bezel-outer {
-    @apply rounded-2xl p-1.5 bg-white/[0.025] ring-1 ring-white/[0.07];
+  /* Gallery hairline divider container */
+  .editorial-drawer {
+    @apply bg-[#0e0e10]/95 backdrop-blur-xl border-l border-white/[0.1] shadow-2xl;
   }
 
-  .bezel-inner {
-    @apply rounded-[10px] bg-surface-container border border-white/[0.05] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)];
+  .editorial-input {
+    @apply bg-transparent border-b border-white/[0.18] focus:border-secondary outline-none text-on-surface placeholder:text-on-surface-variant/60 transition-colors;
   }
 
-  /* Primary interactive stage (Wheel Stage, Draw Tray, Team Board) */
-  .studio-stage {
-    @apply rounded-2xl bg-surface-container-low border border-white/[0.08] relative overflow-hidden;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 20px 50px -24px rgba(0, 0, 0, 0.78);
+  .editorial-field {
+    @apply bg-[#121214] border border-white/[0.1] focus:border-secondary/80 rounded-none outline-none text-on-surface placeholder:text-on-surface-variant/55 transition-colors;
   }
 
-  /* Control panel surface */
-  .studio-panel {
-    @apply rounded-xl bg-surface-container border border-white/[0.07];
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  .editorial-btn-accent {
+    @apply bg-secondary text-white font-headline font-bold tracking-wide transition-all cursor-pointer select-none hover:brightness-110 active:scale-[0.98] disabled:opacity-35 disabled:pointer-events-none;
   }
 
-  /* Recessed dark instrument well for inputs, readouts, and logs */
-  .studio-well {
-    @apply rounded-lg bg-surface-container-lowest border border-white/[0.06];
-    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+  .editorial-btn-ink {
+    @apply bg-on-surface text-background font-headline font-bold tracking-wide transition-all cursor-pointer select-none hover:bg-white active:scale-[0.98] disabled:opacity-35 disabled:pointer-events-none;
   }
 
-  /* Consistent form input */
-  .input-field {
-    @apply bg-surface-container-lowest border border-white/[0.09] rounded-lg text-on-surface placeholder:text-on-surface-variant/60 outline-none transition-all duration-200 focus:border-primary/55 focus:ring-2 focus:ring-primary/20;
-  }
-
-  /* Tactile primary CTA */
-  .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-primary text-on-primary font-semibold transition-all duration-200 ease-expo hover:brightness-105 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none cursor-pointer select-none whitespace-nowrap;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.35),
-      0 1px 2px rgba(0, 0, 0, 0.4);
-  }
-
-  /* Crisp neutral secondary button */
-  .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-surface-container-high border border-white/[0.1] text-on-surface font-medium transition-all duration-200 ease-expo hover:bg-surface-container-highest hover:border-white/[0.18] active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none cursor-pointer select-none whitespace-nowrap;
-  }
-
-  /* Subtle tertiary ghost button */
-  .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg text-on-surface-variant transition-all duration-200 ease-expo hover:text-on-surface hover:bg-white/[0.05] active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none cursor-pointer select-none whitespace-nowrap;
-  }
-
-  /* Physical keycap hint */
-  .kbd-cap {
-    @apply inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-surface-container-lowest border border-white/[0.12] font-mono text-[11px] font-medium text-on-surface-variant;
+  .editorial-btn-ghost {
+    @apply bg-transparent border border-white/[0.16] text-on-surface hover:border-on-surface transition-colors cursor-pointer select-none disabled:opacity-35 disabled:pointer-events-none;
   }
 }
 
 @layer utilities {
   .custom-scrollbar::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 4px;
+    height: 4px;
   }
   .custom-scrollbar::-webkit-scrollbar-track {
     background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #27272e;
-    border-radius: 9999px;
+    background: rgba(245, 243, 239, 0.16);
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #454552;
+    background: #ff4d2e;
   }
 }
 
@@ -110,141 +60,32 @@
   cursor: none !important;
 }
 
-/* Display / Projector Mode: lock to 100dvh, hide chrome & sidebars, fit active stage to screen */
-body.display-mode {
-  overflow: hidden;
-}
-
-body.display-mode .app-shell {
-  height: 100dvh;
-  min-height: 100dvh;
-  padding-bottom: 0 !important;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
+/* Display / Projector Mode: hide app chrome, full gallery stage */
 body.display-mode header,
-body.display-mode nav,
-body.display-mode .wheel-sidebar,
-body.display-mode .display-hide {
+body.display-mode nav {
   display: none !important;
 }
 
 body.display-mode main {
-  max-width: none !important;
-  width: 100%;
-  flex: 1 1 0%;
-  min-height: 0;
-  padding: 1rem !important;
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-}
-
-@media (min-width: 768px) {
-  body.display-mode main {
-    padding: 1.5rem !important;
-  }
-}
-
-body.display-mode .display-root {
-  flex: 1 1 0%;
-  min-height: 0;
-  height: 100%;
-  display: flex !important;
-  flex-direction: column;
-  gap: 0 !important;
-  overflow: hidden;
-}
-
-body.display-mode .display-grid {
-  flex: 1 1 0%;
-  min-height: 0;
-  height: 100%;
-  display: flex !important;
-  flex-direction: column;
-}
-
-body.display-mode .display-stage,
-body.display-mode .wheel-stage {
-  flex: 1 1 0%;
-  min-height: 0 !important;
-  height: 100%;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-body.display-mode .display-stage > .bezel-inner,
-body.display-mode .wheel-stage > .bezel-inner {
-  flex: 1 1 0%;
-  min-height: 0 !important;
-  height: 100%;
-}
-
-body.display-mode .display-wheel-area {
-  flex: 1 1 0%;
-  min-height: 0;
-  margin: 0 !important;
-}
-
-body.display-mode .display-wheel-canvas {
-  width: auto !important;
-  height: 100% !important;
-  max-width: min(86vw, 72dvh) !important;
-  max-height: min(72dvh, 86vw) !important;
-}
-
-body.display-mode .display-only {
-  display: inline-flex !important;
-}
-
-body.display-mode .display-only-bar {
-  display: flex !important;
-}
-
-body.display-mode .display-stage-header {
-  padding-right: 5.5rem;
-}
-
-body.display-mode .display-board-grid {
-  flex: 1 1 0%;
-  min-height: 0;
-  overflow-y: auto;
-  align-content: start;
-}
-
-@media (min-width: 1024px) {
-  body.display-mode .display-board-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  }
-}
-
-@media (min-width: 1440px) {
-  body.display-mode .display-board-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  }
+  padding-top: 2rem !important;
 }
 
 body.display-mode::after {
-  content: 'Press Esc to exit Display Mode';
+  content: 'ESC TO EXIT';
   position: fixed;
-  bottom: 1.25rem;
+  bottom: 1.5rem;
   left: 50%;
   transform: translateX(-50%);
-  padding: 0.45rem 0.9rem;
-  border-radius: 8px;
-  background: rgba(18, 18, 21, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #f2f0ec;
-  font-family: 'Geist Mono Variable', ui-monospace, monospace;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
+  padding: 0.4rem 0.9rem;
+  background: rgba(9, 9, 9, 0.9);
+  border: 1px solid rgba(245, 243, 239, 0.18);
+  color: #f5f3ef;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.2em;
   pointer-events: none;
   z-index: 60;
-  animation: display-hint 4s ease forwards;
+  animation: display-hint 3.5s ease forwards;
 }
 
 @keyframes display-hint {

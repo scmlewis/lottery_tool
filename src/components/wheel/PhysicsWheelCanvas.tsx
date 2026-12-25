@@ -30,11 +30,11 @@ const CANVAS_THEMES: Record<
   { fills: string[]; text: string; lightText: string; stroke: string; peg: string }
 > = {
   obsidian: {
-    fills: ['#1c1c1f', '#252529', '#18181b', '#2c2b2f'],
-    text: '#eceae6',
-    lightText: '#111112',
-    stroke: '#0d0d0e',
-    peg: '#f0c850',
+    fills: ['#131315', '#1d1d21', '#17171a', '#242429'],
+    text: '#f5f3ef',
+    lightText: '#090909',
+    stroke: '#090909',
+    peg: '#f5f3ef',
   },
   carnival: {
     fills: ['#9a3412', '#115e59', '#9f1239', '#1e40af', '#854d0e', '#5b21b6'],

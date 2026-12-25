@@ -2,12 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { m } from 'motion/react';
 import {
   ArrowCounterClockwise,
-  Calculator,
   Check,
   Copy,
-  DiceFive,
   FloppyDisk,
   ShieldCheck,
+  SlidersHorizontal,
   Trash,
 } from '@phosphor-icons/react';
 import { ActivityEntry, NumberBatchEntry, Settings } from '../types';
@@ -17,7 +16,7 @@ import { copyToClipboard, createActivity, prefersReducedMotion } from '../utils'
 import { computeDrawOdds, drawNumbers, generateId, secureRandomInt } from '../lib/random';
 import { DrawReceipt, createDrawReceipt, formatReceiptForChat } from '../lib/fairness';
 import Switch from './ui/Switch';
-import Slider from './ui/Slider';
+import EditorialDrawer from './ui/EditorialDrawer';
 
 interface NumberViewProps {
   batches: NumberBatchEntry[];
@@ -31,7 +30,7 @@ interface NumberViewProps {
   onAddActivity: (activity: ActivityEntry) => void;
 }
 
-const DRAW_DELAY_MS = 650;
+const DRAW_DELAY_MS = 520;
 const MIN_ALLOWED = -1_000_000_000;
 const MAX_ALLOWED = 1_000_000_000;
 
@@ -62,6 +61,7 @@ export default function NumberView({
   onClearHistory,
   onAddActivity,
 }: NumberViewProps) {
+  const [configOpen, setConfigOpen] = useState(false);
   const [minInput, setMinInput] = useState('1');
   const [maxInput, setMaxInput] = useState('99');
   const [quantity, setQuantity] = useState(6);
@@ -114,8 +114,7 @@ export default function NumberView({
     drawnSet.forEach((n) => {
       if (n >= lo && n <= hi) excludedInRange++;
     });
-    const remaining = Math.max(0, total - excludedInRange);
-    return { total, excludedInRange, remaining };
+    return { total, excludedInRange, remaining: Math.max(0, total - excludedInRange) };
   }, [minVal, maxVal, drawnSet]);
 
   const canDraw = !isDrawing && isRangeValid && odds !== null && odds.k > 0;
@@ -139,9 +138,7 @@ export default function NumberView({
       setIsDrawing(false);
       playReveal();
 
-      if (excludeDrawn && drawn.length > 0) {
-        onAddDrawnNumbers(drawn);
-      }
+      if (excludeDrawn && drawn.length > 0) onAddDrawnNumbers(drawn);
 
       if (drawn.length > 0) {
         const outcomeStr =
@@ -151,9 +148,7 @@ export default function NumberView({
           id: generateId('rcpt'),
           mode: 'number',
           poolSummary: `Range [${Math.min(minVal, maxVal)}..${Math.max(minVal, maxVal)}]${
-            bonusEnabled
-              ? ` + Bonus [${Math.min(bonusMinVal, bonusMaxVal)}..${Math.max(bonusMinVal, bonusMaxVal)}]`
-              : ''
+            bonusEnabled ? ` + Bonus [${Math.min(bonusMinVal, bonusMaxVal)}..${Math.max(bonusMinVal, bonusMaxVal)}]` : ''
           }`,
           outcome: outcomeStr,
         }).then(setLatestReceipt);
@@ -177,7 +172,7 @@ export default function NumberView({
 
   useEffect(() => {
     const onSpace = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || e.repeat) return;
+      if (e.code !== 'Space' || e.repeat || configOpen) return;
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(target.tagName)) return;
       e.preventDefault();
@@ -185,14 +180,14 @@ export default function NumberView({
     };
     window.addEventListener('keydown', onSpace);
     return () => window.removeEventListener('keydown', onSpace);
-  }, [handleDrawNumbers]);
+  }, [handleDrawNumbers, configOpen]);
 
   const isLatestSaved = drawId > 0 && savedDrawId === drawId;
 
   const handleSaveBatch = () => {
     if (isLatestSaved || latestDraw.length === 0 || minVal === null || maxVal === null) return;
     const nextBatchNum = batches.reduce((max, b) => Math.max(max, b.batchNumber), 0) + 1;
-    const newBatch: NumberBatchEntry = {
+    onAddBatch({
       id: generateId('batch'),
       batchNumber: nextBatchNum,
       timestamp: Date.now(),
@@ -200,8 +195,7 @@ export default function NumberView({
       ...(latestBonus !== null ? { bonusNumber: latestBonus } : {}),
       min: Math.min(minVal, maxVal),
       max: Math.max(minVal, maxVal),
-    };
-    onAddBatch(newBatch);
+    });
     setSavedDrawId(drawId);
     onAddActivity(createActivity('number', `Saved Batch #${nextBatchNum}`, 'Number Mode'));
   };
@@ -234,480 +228,383 @@ export default function NumberView({
     setBonusMaxInput(String(p.bonusMax));
   };
 
-  const formatBall = (num: number) => {
-    if (num >= 0 && num < 10) return `0${num}`;
-    return String(num);
-  };
+  const formatNum = (num: number) => (num >= 0 && num < 10 ? `0${num}` : String(num));
 
   return (
     <m.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-      className="display-root space-y-8"
+      exit={{ opacity: 0, y: -12 }}
+      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      className="min-h-[calc(100dvh-7.5rem)] flex flex-col justify-between gap-8"
     >
-      <div className="display-hide space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-on-surface">Number generator</h1>
-        <p className="text-on-surface-variant text-xs leading-relaxed">
-          Cryptographically unbiased sampling with optional bonus ball, exclusion pool, and live odds.
-        </p>
+      {/* Top Minimal Editorial Masthead */}
+      <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-white/[0.1]">
+        <div>
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-on-surface-variant">
+            02 // CSPRNG Monolith
+          </span>
+          <h1 className="font-headline font-extrabold text-3xl md:text-4xl tracking-[-0.03em] text-on-surface mt-0.5">
+            Numbers
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-mono text-xs text-on-surface-variant">
+            [{minInput} — {maxInput}] · Qty {quantity}
+            {bonusEnabled ? ` + Bonus [${bonusMinInput}–${bonusMaxInput}]` : ''}
+          </span>
+          <button
+            type="button"
+            onClick={() => setConfigOpen(true)}
+            className="editorial-btn-ghost px-4 py-2 text-xs font-mono uppercase tracking-[0.14em] inline-flex items-center gap-2"
+          >
+            <SlidersHorizontal size={15} aria-hidden="true" />
+            Configure &amp; Batches ({batches.length})
+          </button>
+        </div>
       </div>
 
-      <section className="display-grid grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-        <div className="display-hide lg:col-span-4 space-y-5">
-          <div className="studio-panel p-5 space-y-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs font-medium text-on-surface">Parameters</h2>
-              <span className="text-[11px] font-mono text-on-surface-variant">Web Crypto</span>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {PRESETS.map((p) => (
-                <button
-                  key={p.label}
-                  type="button"
-                  onClick={() => applyPreset(p)}
-                  className="px-2.5 py-1 rounded-lg bg-surface-container-lowest border border-white/[0.07] text-xs font-medium text-on-surface-variant hover:text-on-surface hover:border-white/[0.18] transition-colors cursor-pointer"
-                >
-                  {p.label}
-                </button>
+      {/* Centerpiece Oversized Editorial Number Stage */}
+      <div className="flex-1 flex flex-col items-center justify-center py-8 space-y-10">
+        <div
+          aria-live="polite"
+          className="w-full flex flex-wrap items-baseline justify-center gap-x-8 gap-y-6 md:gap-x-12"
+        >
+          {latestDraw.length === 0 ? (
+            <>
+              {Array.from({ length: Math.min(quantity, 8) }).map((_, i) => (
+                <div key={i} className="flex flex-col items-center gap-2">
+                  <span className="font-headline font-extrabold tabular-nums tracking-[-0.05em] text-[clamp(3.2rem,9vw,6.8rem)] leading-none text-white/[0.12] select-none">
+                    00
+                  </span>
+                  <span className="w-10 h-[1px] bg-white/[0.15]" aria-hidden="true" />
+                </div>
               ))}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <label htmlFor="num-min" className="block text-xs font-medium text-on-surface-variant">
-                  Min Value
-                </label>
-                <input
-                  id="num-min"
-                  value={minInput}
-                  inputMode="numeric"
-                  onChange={(e) => setMinInput(e.target.value)}
-                  onBlur={() => {
-                    if (minVal === null) setMinInput('0');
-                  }}
-                  className="input-field w-full p-2.5 text-primary font-mono text-sm tabular-nums"
-                  type="text"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="num-max" className="block text-xs font-medium text-on-surface-variant">
-                  Max Value
-                </label>
-                <input
-                  id="num-max"
-                  value={maxInput}
-                  inputMode="numeric"
-                  onChange={(e) => setMaxInput(e.target.value)}
-                  onBlur={() => {
-                    if (maxVal === null) setMaxInput('99');
-                  }}
-                  className="input-field w-full p-2.5 text-primary font-mono text-sm tabular-nums"
-                  type="text"
-                />
-              </div>
-            </div>
-
-            {!isRangeValid && (
-              <p className="text-xs text-error" role="alert">
-                Enter valid whole numbers between -1,000,000,000 and 1,000,000,000.
-              </p>
-            )}
-
-            <div className="space-y-2">
-              <div className="flex justify-between items-center gap-3">
-                <label htmlFor="num-qty-input" className="text-xs font-medium text-on-surface-variant">
-                  Quantity
-                </label>
-                <input
-                  id="num-qty-input"
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={quantity}
-                  onChange={(e) => {
-                    const parsed = parseInt(e.target.value, 10);
-                    if (!Number.isNaN(parsed)) {
-                      setQuantity(Math.max(1, Math.min(100, parsed)));
-                    }
-                  }}
-                  className="input-field w-16 text-right px-2 py-1 text-primary font-mono font-medium text-sm tabular-nums"
-                />
-              </div>
-              <Slider
-                ariaLabel="Quantity slider"
-                min={1}
-                max={20}
-                value={Math.min(20, quantity)}
-                onValueChange={setQuantity}
-              />
-            </div>
-
-            <div className="space-y-4 pt-2 border-t border-white/[0.06]">
-              <Switch
-                id="num-exclude-label"
-                label="Exclude drawn numbers"
-                description="Prevent previously drawn numbers from being picked again."
-                checked={excludeDrawn}
-                onChange={setExcludeDrawn}
-              />
-              <Switch
-                id="num-dupes-label"
-                label="Allow duplicates"
-                description="Sample with replacement (for rolling dice)."
-                checked={allowDuplicates}
-                onChange={setAllowDuplicates}
-              />
-              <Switch
-                id="num-bonus-label"
-                label="Bonus ball"
-                description="Draw one extra bonus ball from its own range."
-                checked={bonusEnabled}
-                onChange={setBonusEnabled}
-              />
               {bonusEnabled && (
-                <div className="grid grid-cols-2 gap-3 pl-3 border-l border-secondary/45">
-                  <div className="space-y-1">
-                    <label htmlFor="bonus-min" className="text-xs text-on-surface-variant">
-                      Bonus min
-                    </label>
-                    <input
-                      id="bonus-min"
-                      type="text"
-                      inputMode="numeric"
-                      value={bonusMinInput}
-                      onChange={(e) => setBonusMinInput(e.target.value)}
-                      className="input-field w-full px-2.5 py-1.5 text-xs font-mono text-secondary tabular-nums"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="bonus-max" className="text-xs text-on-surface-variant">
-                      Bonus max
-                    </label>
-                    <input
-                      id="bonus-max"
-                      type="text"
-                      inputMode="numeric"
-                      value={bonusMaxInput}
-                      onChange={(e) => setBonusMaxInput(e.target.value)}
-                      className="input-field w-full px-2.5 py-1.5 text-xs font-mono text-secondary tabular-nums"
-                    />
-                  </div>
+                <div className="flex flex-col items-center gap-2">
+                  <span className="font-headline font-extrabold tabular-nums tracking-[-0.05em] text-[clamp(3.2rem,9vw,6.8rem)] leading-none text-secondary/35 select-none">
+                    00
+                  </span>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-secondary/70">
+                    Bonus
+                  </span>
                 </div>
               )}
-            </div>
-
-            {excludeDrawn && poolStats && (
-              <div className="studio-well p-3.5 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-on-surface-variant">
-                    Pool remaining:{' '}
-                    <strong className="text-primary font-mono tabular-nums">
-                      {poolStats.remaining.toLocaleString()}
-                    </strong>{' '}
-                    / {poolStats.total.toLocaleString()}
+            </>
+          ) : (
+            <>
+              {latestDraw.map((num, i) => (
+                <m.div
+                  key={`${drawId}-${i}-${num}`}
+                  initial={{ opacity: 0, y: 28 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.4,
+                    ease: [0.22, 1, 0.36, 1],
+                    delay: Math.min(i * 0.06, 0.45),
+                  }}
+                  className="flex flex-col items-center gap-2"
+                >
+                  <span className="font-headline font-extrabold tabular-nums tracking-[-0.05em] text-[clamp(3.2rem,9vw,7.2rem)] leading-none text-on-surface select-none">
+                    {formatNum(num)}
                   </span>
-                  {poolStats.excludedInRange > 0 && (
-                    <button
-                      type="button"
-                      onClick={onClearDrawnNumbers}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:brightness-110 cursor-pointer"
-                    >
-                      <ArrowCounterClockwise size={12} weight="bold" aria-hidden="true" />
-                      Reset
-                    </button>
-                  )}
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-surface-container-high overflow-hidden">
-                  <div
-                    className="h-full bg-primary transition-all duration-300 ease-expo"
-                    style={{
-                      width: `${poolStats.total > 0 ? (poolStats.remaining / poolStats.total) * 100 : 0}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            )}
+                  <span className="w-10 h-[2px] bg-white/[0.2]" aria-hidden="true" />
+                </m.div>
+              ))}
+              {latestBonus !== null && (
+                <m.div
+                  key={`${drawId}-bonus-${latestBonus}`}
+                  initial={{ opacity: 0, y: 28 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1], delay: 0.3 }}
+                  className="flex flex-col items-center gap-2"
+                >
+                  <span className="font-headline font-extrabold tabular-nums tracking-[-0.05em] text-[clamp(3.2rem,9vw,7.2rem)] leading-none text-secondary select-none">
+                    {formatNum(latestBonus)}
+                  </span>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-secondary">
+                    Bonus
+                  </span>
+                </m.div>
+              )}
+            </>
+          )}
+        </div>
 
+        {/* Inline Draw Actions */}
+        {latestDraw.length > 0 && (
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
-              onClick={handleDrawNumbers}
-              disabled={!canDraw}
-              className="btn-primary w-full py-3 text-sm"
+              onClick={handleSaveBatch}
+              disabled={isLatestSaved}
+              className="editorial-btn-ghost px-4 py-2 text-xs font-mono uppercase tracking-[0.14em] inline-flex items-center gap-1.5"
             >
-              <DiceFive size={17} weight="bold" aria-hidden="true" />
-              {isDrawing
-                ? 'Drawing...'
-                : odds === null && isRangeValid
-                  ? 'Pool exhausted'
-                  : 'Draw numbers'}
+              {isLatestSaved ? <Check size={14} /> : <FloppyDisk size={14} />}
+              {isLatestSaved ? 'Saved' : 'Save Batch'}
             </button>
+            <button
+              type="button"
+              onClick={() => void handleCopyAll()}
+              className="editorial-btn-ghost px-4 py-2 text-xs font-mono uppercase tracking-[0.14em] inline-flex items-center gap-1.5"
+            >
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+            {latestReceipt && (
+              <button
+                type="button"
+                onClick={() => void handleCopyProof()}
+                className="border border-emerald-500/35 text-emerald-400 px-4 py-2 text-xs font-mono uppercase tracking-[0.14em] inline-flex items-center gap-1.5 hover:bg-emerald-500/10 cursor-pointer transition-colors"
+              >
+                <ShieldCheck size={14} />
+                {proofCopied ? 'Proof Copied' : `Proof #${latestReceipt.digest.slice(0, 6)}`}
+              </button>
+            )}
           </div>
+        )}
+      </div>
 
-          <div className="studio-panel p-5 space-y-3.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-on-surface-variant">Odds of exact set</span>
-              <Calculator size={15} weight="regular" className="text-on-surface-variant" aria-hidden="true" />
-            </div>
-            <div>
-              <p className="text-xl font-semibold text-primary font-mono tabular-nums">
-                {odds ? odds.exactSet : '—'}
-              </p>
-              {odds && (
-                <p className="text-xs font-mono text-on-surface-variant mt-0.5 tabular-nums">
-                  {odds.oneIn}
-                </p>
-              )}
-            </div>
-            <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs">
-              <span className="text-on-surface-variant">Chance per number</span>
-              <span className="font-mono font-medium text-on-surface tabular-nums">
-                {odds ? odds.perNumber : '—'}
+      {/* Bottom Preset & Draw Bar */}
+      <div className="pt-5 border-t border-white/[0.1] flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {PRESETS.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => applyPreset(p)}
+              className="px-3 py-1.5 border border-white/[0.1] text-[11px] font-mono text-on-surface-variant hover:text-on-surface hover:border-white/30 transition-colors cursor-pointer"
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-6 ml-auto">
+          {odds && (
+            <span className="hidden md:inline font-mono text-xs text-on-surface-variant">
+              {odds.oneIn}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleDrawNumbers}
+            disabled={!canDraw}
+            className="editorial-btn-accent px-10 py-4 text-xs font-mono uppercase tracking-[0.2em]"
+          >
+            {isDrawing ? 'Drawing…' : odds === null && isRangeValid ? 'Pool Exhausted' : 'Draw Numbers'}
+          </button>
+        </div>
+      </div>
+
+      {/* Slide-Over Parameters & Batch History Drawer */}
+      <EditorialDrawer
+        open={configOpen}
+        onOpenChange={setConfigOpen}
+        title="Parameters & Batches"
+        subtitle={odds ? `Pool of ${odds.n.toLocaleString()} · Odds ${odds.oneIn}` : 'Configure draw'}
+      >
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label
+              htmlFor="num-min"
+              className="block font-mono text-[10px] uppercase tracking-[0.18em] text-on-surface-variant mb-1.5"
+            >
+              Min Value
+            </label>
+            <input
+              id="num-min"
+              type="text"
+              inputMode="numeric"
+              value={minInput}
+              onChange={(e) => setMinInput(e.target.value)}
+              onBlur={() => {
+                if (minVal === null) setMinInput('0');
+              }}
+              className="editorial-input w-full py-2 font-mono text-base"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="num-max"
+              className="block font-mono text-[10px] uppercase tracking-[0.18em] text-on-surface-variant mb-1.5"
+            >
+              Max Value
+            </label>
+            <input
+              id="num-max"
+              type="text"
+              inputMode="numeric"
+              value={maxInput}
+              onChange={(e) => setMaxInput(e.target.value)}
+              onBlur={() => {
+                if (maxVal === null) setMaxInput('99');
+              }}
+              className="editorial-input w-full py-2 font-mono text-base"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <label
+              htmlFor="num-qty-input"
+              className="font-mono text-[10px] uppercase tracking-[0.18em] text-on-surface-variant"
+            >
+              Quantity
+            </label>
+            <input
+              id="num-qty-input"
+              type="number"
+              min={1}
+              max={100}
+              value={quantity}
+              onChange={(e) => {
+                const parsed = parseInt(e.target.value, 10);
+                if (!Number.isNaN(parsed)) setQuantity(Math.max(1, Math.min(100, parsed)));
+              }}
+              className="editorial-input w-16 py-1 text-right font-mono text-sm"
+            />
+          </div>
+          <input
+            aria-label="Quantity slider"
+            type="range"
+            min="1"
+            max="20"
+            value={Math.min(20, quantity)}
+            onChange={(e) => setQuantity(parseInt(e.target.value, 10) || 1)}
+            className="w-full h-1 bg-white/15 appearance-none cursor-pointer accent-secondary"
+          />
+        </div>
+
+        <div className="space-y-5 border-y border-white/[0.08] py-5">
+          <Switch
+            id="num-exclude-label"
+            label="Exclude Drawn Numbers"
+            description="Skip numbers already drawn in this session."
+            checked={excludeDrawn}
+            onChange={setExcludeDrawn}
+          />
+          {excludeDrawn && poolStats && (
+            <div className="flex items-center justify-between text-xs font-mono text-on-surface-variant">
+              <span>
+                Remaining: {poolStats.remaining.toLocaleString()} / {poolStats.total.toLocaleString()}
               </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="display-stage lg:col-span-8 space-y-6">
-          <div className="display-stage bezel-outer">
-            <div className="bezel-inner p-6 md:p-8 text-center flex flex-col justify-between gap-6">
-              <div className="display-stage-header flex items-center justify-between gap-2 shrink-0">
-                <span className="text-xs font-medium text-on-surface-variant">Draw tray</span>
-                <span className="text-xs font-mono text-on-surface-variant tabular-nums">
-                  {odds
-                    ? `${odds.k} ball${odds.k === 1 ? '' : 's'}${bonusEnabled ? ' + 1 bonus' : ''} · pool ${odds.n.toLocaleString()}`
-                    : 'Adjust range'}
-                </span>
-              </div>
-
-              <div className="studio-well flex-1 flex flex-col items-center justify-center py-12 px-5">
-                <div
-                  aria-live="polite"
-                  className="flex flex-wrap justify-center gap-3.5 md:gap-4 min-h-[104px] items-center"
-                >
-                  {latestDraw.length === 0 ? (
-                    <div className="space-y-5 w-full">
-                      <div
-                        className="flex flex-wrap justify-center gap-3 items-center"
-                        aria-hidden="true"
-                      >
-                        {Array.from({ length: Math.min(quantity, 10) }).map((_, idx) => (
-                          <div
-                            key={idx}
-                            className="w-16 h-16 md:w-[74px] md:h-[74px] rounded-full border border-dashed border-white/[0.14] bg-surface-container/50 flex items-center justify-center font-mono text-xs text-on-surface-variant/50 tabular-nums"
-                          >
-                            {String(idx + 1).padStart(2, '0')}
-                          </div>
-                        ))}
-                        {quantity > 10 && (
-                          <div className="px-3 h-16 rounded-full border border-dashed border-white/[0.14] bg-surface-container/50 flex items-center justify-center font-mono text-xs text-on-surface-variant/65">
-                            +{quantity - 10}
-                          </div>
-                        )}
-                        {bonusEnabled && (
-                          <div className="w-16 h-16 md:w-[74px] md:h-[74px] rounded-full border border-dashed border-secondary/45 bg-secondary/10 flex items-center justify-center font-mono text-[10px] text-secondary">
-                            Bonus
-                          </div>
-                        )}
-                      </div>
-                      <p className="text-on-surface-variant text-xs">
-                        Press <kbd className="kbd-cap">Space</kbd> or click Draw numbers to sample.
-                      </p>
-                    </div>
-                  ) : (
-                    latestDraw.map((num, i) => {
-                      const label = formatBall(num);
-                      const isLong = label.length > 4;
-                      return (
-                        <m.div
-                          key={`${drawId}-${i}-${num}`}
-                          initial={{ scale: 0.6, opacity: 0, y: 16 }}
-                          animate={{ scale: 1, opacity: 1, y: 0 }}
-                          transition={{
-                            type: 'spring',
-                            damping: 18,
-                            stiffness: 210,
-                            delay: Math.min(i * 0.05, 0.45),
-                          }}
-                          className={`${
-                            isLong
-                              ? 'px-5 h-16 rounded-xl text-xl md:text-2xl'
-                              : 'w-20 h-20 md:w-[88px] md:h-[88px] rounded-full text-2xl md:text-3xl'
-                          } bg-primary text-on-primary flex items-center justify-center font-bold font-mono tabular-nums shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_8px_24px_-8px_rgba(229,185,78,0.35)] select-none`}
-                        >
-                          {label}
-                        </m.div>
-                      );
-                    })
-                  )}
-                  {latestBonus !== null && (
-                    <m.div
-                      key={`${drawId}-bonus-${latestBonus}`}
-                      initial={{ scale: 0.6, opacity: 0, y: 16 }}
-                      animate={{ scale: 1, opacity: 1, y: 0 }}
-                      transition={{ type: 'spring', damping: 18, stiffness: 210, delay: 0.3 }}
-                      title="Bonus Ball"
-                      className="w-20 h-20 md:w-[88px] md:h-[88px] rounded-full text-2xl md:text-3xl bg-secondary text-on-secondary flex items-center justify-center font-bold font-mono tabular-nums shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_8px_24px_-8px_rgba(212,114,78,0.35)] select-none relative"
-                    >
-                      <span className="absolute -top-2.5 px-1.5 py-0.5 rounded bg-background border border-secondary/50 text-[10px] font-mono text-secondary">
-                        Bonus
-                      </span>
-                      {formatBall(latestBonus)}
-                    </m.div>
-                  )}
-                </div>
-
-                {latestDraw.length > 0 && (
-                  <div className="mt-8 flex flex-wrap justify-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={handleSaveBatch}
-                      disabled={isLatestSaved}
-                      className="btn-secondary px-4 py-2 text-xs"
-                    >
-                      {isLatestSaved ? (
-                        <Check size={14} weight="bold" className="text-primary" aria-hidden="true" />
-                      ) : (
-                        <FloppyDisk size={14} weight="regular" aria-hidden="true" />
-                      )}
-                      {isLatestSaved ? 'Saved' : 'Save batch'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleCopyAll}
-                      className="btn-secondary px-4 py-2 text-xs"
-                      aria-live="polite"
-                    >
-                      {copied ? (
-                        <Check size={14} weight="bold" className="text-primary" aria-hidden="true" />
-                      ) : (
-                        <Copy size={14} weight="regular" aria-hidden="true" />
-                      )}
-                      {copied ? 'Copied' : 'Copy'}
-                    </button>
-                    {latestReceipt && (
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyProof()}
-                        className="btn-secondary px-4 py-2 text-xs text-success border-success/30 hover:border-success/50"
-                      >
-                        <ShieldCheck size={14} weight="regular" aria-hidden="true" />
-                        {proofCopied ? 'Proof copied' : `Proof #${latestReceipt.digest.slice(0, 6)}`}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="hidden display-only-bar w-full items-center justify-between gap-4 pt-4 border-t border-white/[0.06] shrink-0">
-                <span className="text-xs text-on-surface-variant">
-                  Press <kbd className="kbd-cap">Space</kbd> to draw
-                </span>
+              {poolStats.excludedInRange > 0 && (
                 <button
                   type="button"
-                  onClick={handleDrawNumbers}
-                  disabled={!canDraw}
-                  className="btn-primary px-7 py-3 text-sm"
+                  onClick={onClearDrawnNumbers}
+                  className="text-secondary hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <DiceFive size={17} weight="bold" aria-hidden="true" />
-                  {isDrawing ? 'Drawing...' : 'Draw numbers'}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="display-hide space-y-3.5">
-            <div className="flex justify-between items-center">
-              <h2 className="text-sm font-semibold text-on-surface">
-                Batch history{' '}
-                <span className="font-mono text-on-surface-variant tabular-nums">
-                  ({batches.length})
-                </span>
-              </h2>
-              {(batches.length > 0 || drawnNumbers.length > 0) && (
-                <button
-                  type="button"
-                  onClick={onClearHistory}
-                  className="btn-ghost px-2.5 py-1 text-xs"
-                >
-                  Clear history
+                  <ArrowCounterClockwise size={12} />
+                  Reset
                 </button>
               )}
             </div>
-            <div className="studio-panel divide-y divide-white/[0.05] max-h-[360px] overflow-y-auto custom-scrollbar">
-              {batches.length === 0 ? (
-                <div className="p-8 text-center text-on-surface-variant text-sm">
-                  No batches saved yet.
-                </div>
-              ) : (
-                batches.map((batch) => (
-                  <div
-                    key={batch.id}
-                    className="flex items-center justify-between gap-4 p-4 hover:bg-white/[0.02] transition-colors"
-                  >
-                    <div className="flex items-center gap-5 min-w-0 flex-1">
-                      <div className="text-left shrink-0">
-                        <p className="text-xs font-medium text-on-surface">
-                          Batch #{batch.batchNumber}
-                        </p>
-                        <p className="text-[11px] font-mono text-on-surface-variant tabular-nums">
-                          {new Date(batch.timestamp).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}{' '}
-                          · [{batch.min}..{batch.max}]
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {batch.numbers.map((num, idx) => (
-                          <span
-                            key={idx}
-                            className="min-w-[30px] h-7 px-2 rounded-md bg-surface-container-lowest border border-white/[0.07] flex items-center justify-center text-xs text-primary font-medium font-mono tabular-nums"
-                          >
-                            {formatBall(num)}
-                          </span>
-                        ))}
-                        {batch.bonusNumber !== undefined && (
-                          <span
-                            title="Bonus Ball"
-                            className="min-w-[30px] h-7 px-2 rounded-md bg-secondary/15 border border-secondary/40 flex items-center justify-center text-xs text-secondary font-medium font-mono tabular-nums"
-                          >
-                            +{formatBall(batch.bonusNumber)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyBatch(batch)}
-                        aria-label={`Copy batch ${batch.batchNumber}`}
-                        className="btn-ghost p-2"
-                      >
-                        {copiedBatchId === batch.id ? (
-                          <Check size={15} weight="bold" className="text-primary" aria-hidden="true" />
-                        ) : (
-                          <Copy size={15} weight="regular" aria-hidden="true" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteBatch(batch.id)}
-                        aria-label={`Delete batch ${batch.batchNumber}`}
-                        className="btn-ghost p-2 hover:text-error"
-                      >
-                        <Trash size={15} weight="regular" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
+          )}
+          <Switch
+            id="num-dupes-label"
+            label="Allow Duplicates"
+            description="Sample with replacement."
+            checked={allowDuplicates}
+            onChange={setAllowDuplicates}
+          />
+          <Switch
+            id="num-bonus-label"
+            label="Bonus Ball (Powerball)"
+            description="Draw 1 extra vermilion bonus number."
+            checked={bonusEnabled}
+            onChange={setBonusEnabled}
+          />
+          {bonusEnabled && (
+            <div className="grid grid-cols-2 gap-4 pt-1">
+              <div>
+                <label htmlFor="bonus-min" className="block font-mono text-[10px] uppercase text-on-surface-variant">
+                  Bonus Min
+                </label>
+                <input
+                  id="bonus-min"
+                  type="text"
+                  inputMode="numeric"
+                  value={bonusMinInput}
+                  onChange={(e) => setBonusMinInput(e.target.value)}
+                  className="editorial-input w-full py-1.5 font-mono text-sm text-secondary"
+                />
+              </div>
+              <div>
+                <label htmlFor="bonus-max" className="block font-mono text-[10px] uppercase text-on-surface-variant">
+                  Bonus Max
+                </label>
+                <input
+                  id="bonus-max"
+                  type="text"
+                  inputMode="numeric"
+                  value={bonusMaxInput}
+                  onChange={(e) => setBonusMaxInput(e.target.value)}
+                  className="editorial-input w-full py-1.5 font-mono text-sm text-secondary"
+                />
+              </div>
             </div>
-          </div>
+          )}
         </div>
-      </section>
+
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-on-surface-variant">
+              Saved Batches ({batches.length})
+            </span>
+            {(batches.length > 0 || drawnNumbers.length > 0) && (
+              <button
+                type="button"
+                onClick={onClearHistory}
+                className="font-mono text-[10px] uppercase tracking-[0.16em] text-error hover:underline cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          {batches.length === 0 ? (
+            <p className="text-xs text-on-surface-variant">No batches saved yet.</p>
+          ) : (
+            <div className="divide-y divide-white/[0.07] border-y border-white/[0.08]">
+              {batches.map((b) => (
+                <div key={b.id} className="py-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[10px] text-on-surface-variant">
+                      Batch #{b.batchNumber} · [{b.min}..{b.max}]
+                    </p>
+                    <p className="font-mono text-sm text-on-surface mt-0.5 break-words">
+                      {b.numbers.map(formatNum).join(' · ')}
+                      {b.bonusNumber !== undefined && (
+                        <span className="text-secondary"> +{formatNum(b.bonusNumber)}</span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyBatch(b)}
+                      aria-label={`Copy batch ${b.batchNumber}`}
+                      className="p-1.5 text-on-surface-variant hover:text-on-surface cursor-pointer"
+                    >
+                      {copiedBatchId === b.id ? <Check size={14} /> : <Copy size={14} />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteBatch(b.id)}
+                      aria-label={`Delete batch ${b.batchNumber}`}
+                      className="p-1.5 text-on-surface-variant hover:text-error cursor-pointer"
+                    >
+                      <Trash size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </EditorialDrawer>
     </m.div>
   );
 }

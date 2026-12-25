@@ -257,28 +257,22 @@ function AppContent() {
         Skip to content
       </a>
 
-      {/* Floating Fluid Island Header */}
-      <header className="fixed top-0 inset-x-0 z-40 px-4 pt-3 pointer-events-none">
-        <div className="max-w-6xl mx-auto h-14 px-3.5 rounded-2xl bg-surface-container/85 backdrop-blur-xl border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_12px_32px_-12px_rgba(0,0,0,0.7)] flex justify-between items-center gap-4 pointer-events-auto">
+      {/* Minimal Gallery Masthead */}
+      <header className="fixed top-0 inset-x-0 z-40 h-16 bg-[#090909]/88 backdrop-blur-md border-b border-white/[0.08]">
+        <div className="max-w-[1380px] mx-auto h-full px-6 md:px-10 flex justify-between items-center gap-6">
           <button
             type="button"
             onClick={() => setMode('dashboard')}
-            className="flex items-center gap-2.5 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-lg px-1.5 py-1"
+            className="flex items-center gap-2.5 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-secondary px-1"
           >
-            <span
-              className="w-2 h-2 rounded-full bg-primary"
-              aria-hidden="true"
-            />
-            <span className="text-sm font-semibold tracking-tight text-on-surface">
+            <span className="w-2 h-2 rounded-full bg-secondary" aria-hidden="true" />
+            <span className="text-xs font-headline font-extrabold tracking-[0.18em] uppercase text-on-surface">
               Lucky Draw
             </span>
           </button>
 
-          <nav
-            aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-0.5 p-1 rounded-full bg-surface-container-lowest/90 border border-white/[0.06]"
-          >
-            {NAV_ITEMS.map(({ mode: itemMode, label, Icon }) => {
+          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-8">
+            {NAV_ITEMS.map(({ mode: itemMode, label }, idx) => {
               const active = mode === itemMode;
               return (
                 <button
@@ -286,35 +280,30 @@ function AppContent() {
                   type="button"
                   onClick={() => setMode(itemMode)}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors duration-200 cursor-pointer ${
-                    active ? 'text-on-primary' : 'text-on-surface-variant hover:text-on-surface'
+                  className={`relative py-5 text-xs font-mono uppercase tracking-[0.16em] transition-colors cursor-pointer ${
+                    active ? 'text-on-surface font-semibold' : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
+                  <span className="text-[10px] text-on-surface-variant/45 mr-1.5">0{idx + 1}</span>
+                  {label}
                   {active && (
                     <m.span
-                      layoutId="nav-active-pill"
-                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                      className="absolute inset-0 rounded-full bg-primary"
+                      layoutId="nav-active-line"
+                      transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                      className="absolute bottom-0 left-0 right-0 h-[2px] bg-secondary"
                       aria-hidden="true"
                     />
                   )}
-                  <Icon
-                    size={15}
-                    weight={active ? 'bold' : 'regular'}
-                    className="relative z-10"
-                    aria-hidden="true"
-                  />
-                  <span className="relative z-10">{label}</span>
                 </button>
               );
             })}
           </nav>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={() => void handleShareSetup()}
-              className="btn-ghost h-8 px-2.5 text-xs font-medium"
+              className="text-xs font-mono uppercase tracking-[0.14em] text-on-surface-variant hover:text-secondary transition-colors cursor-pointer inline-flex items-center gap-1.5"
               title="Copy shareable setup link"
               aria-label="Share setup link"
             >
@@ -324,7 +313,7 @@ function AppContent() {
             <button
               type="button"
               onClick={() => setShowShortcuts(true)}
-              className="btn-ghost w-8 h-8"
+              className="text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer p-1"
               title="Keyboard shortcuts (?)"
               aria-label="Keyboard shortcuts"
             >
@@ -333,7 +322,7 @@ function AppContent() {
             <button
               type="button"
               onClick={toggleDisplayMode}
-              className="btn-ghost w-8 h-8"
+              className="text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer p-1"
               title="Display Mode (F)"
               aria-label="Toggle display mode"
             >
@@ -342,8 +331,8 @@ function AppContent() {
             <button
               type="button"
               onClick={() => setShowSettings((prev) => !prev)}
-              className={`btn-ghost w-8 h-8 ${
-                showSettings ? 'text-primary bg-primary/10' : ''
+              className={`transition-colors cursor-pointer p-1 ${
+                showSettings ? 'text-secondary' : 'text-on-surface-variant hover:text-on-surface'
               }`}
               aria-label="Settings"
               aria-haspopup="dialog"
@@ -352,7 +341,7 @@ function AppContent() {
               <GearSix
                 size={16}
                 weight="regular"
-                className={`transition-transform duration-300 ease-expo ${showSettings ? 'rotate-45' : ''}`}
+                className={`transition-transform duration-300 ${showSettings ? 'rotate-45' : ''}`}
                 aria-hidden="true"
               />
             </button>
@@ -360,7 +349,7 @@ function AppContent() {
         </div>
       </header>
 
-      <main id="main-content" className="pt-24 md:pt-28 px-4 sm:px-6 max-w-6xl mx-auto">
+      <main id="main-content" className="pt-20 md:pt-24 px-6 md:px-10 max-w-[1380px] mx-auto">
         <AnimatePresence mode="wait">
           {mode === 'dashboard' && (
             <DashboardView
