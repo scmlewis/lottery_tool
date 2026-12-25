@@ -25,79 +25,152 @@ interface PhysicsWheelCanvasProps {
   onSpinComplete: (winner: WheelSegment) => void;
 }
 
-const CANVAS_THEMES: Record<
-  WheelTheme,
-  { fills: string[]; text: string; lightText: string; stroke: string; peg: string }
-> = {
+interface SliceStyle {
+  fill: string;
+  text: string;
+  indexText: string;
+}
+
+interface CanvasThemePalette {
+  slices: SliceStyle[];
+  stroke: string;
+  outerRing: string;
+  bezelBg: string;
+  peg: string;
+  accent: string;
+}
+
+const CANVAS_THEMES: Record<WheelTheme, CanvasThemePalette> = {
+  // Bauhaus / Swiss Poster — bold high-contrast Chalk, Obsidian, Electric Vermilion & Warm Stone
   obsidian: {
-    fills: ['#131315', '#1d1d21', '#17171a', '#242429'],
-    text: '#f5f3ef',
-    lightText: '#090909',
+    slices: [
+      { fill: '#f4f1ea', text: '#0b0b0c', indexText: 'rgba(11, 11, 12, 0.42)' },
+      { fill: '#121214', text: '#f4f1ea', indexText: 'rgba(244, 241, 234, 0.38)' },
+      { fill: '#ff4d2e', text: '#ffffff', indexText: 'rgba(255, 255, 255, 0.65)' },
+      { fill: '#ddd4c5', text: '#0b0b0c', indexText: 'rgba(11, 11, 12, 0.45)' },
+      { fill: '#1e1e22', text: '#f4f1ea', indexText: 'rgba(244, 241, 234, 0.38)' },
+    ],
     stroke: '#090909',
-    peg: '#f5f3ef',
+    outerRing: '#f4f1ea',
+    bezelBg: '#0e0e10',
+    peg: '#090909',
+    accent: '#ff4d2e',
   },
   carnival: {
-    fills: ['#9a3412', '#115e59', '#9f1239', '#1e40af', '#854d0e', '#5b21b6'],
-    text: '#fefce8',
-    lightText: '#111112',
-    stroke: '#111112',
-    peg: '#fde68a',
+    slices: [
+      { fill: '#c2410c', text: '#ffffff', indexText: 'rgba(255, 255, 255, 0.55)' },
+      { fill: '#0f766e', text: '#ffffff', indexText: 'rgba(255, 255, 255, 0.55)' },
+      { fill: '#be123c', text: '#ffffff', indexText: 'rgba(255, 255, 255, 0.55)' },
+      { fill: '#1d4ed8', text: '#ffffff', indexText: 'rgba(255, 255, 255, 0.55)' },
+      { fill: '#eab308', text: '#090909', indexText: 'rgba(9, 9, 9, 0.5)' },
+    ],
+    stroke: '#09090b',
+    outerRing: '#fde68a',
+    bezelBg: '#121214',
+    peg: '#fefce8',
+    accent: '#facc15',
   },
   contrast: {
-    fills: ['#111827', '#facc15', '#1d4ed8', '#f8fafc'],
-    text: '#f8fafc',
-    lightText: '#111112',
-    stroke: '#09090b',
-    peg: '#e8522e',
+    slices: [
+      { fill: '#ffffff', text: '#090909', indexText: 'rgba(9, 9, 9, 0.45)' },
+      { fill: '#090909', text: '#ffffff', indexText: 'rgba(255, 255, 255, 0.45)' },
+      { fill: '#facc15', text: '#090909', indexText: 'rgba(9, 9, 9, 0.5)' },
+      { fill: '#2563eb', text: '#ffffff', indexText: 'rgba(255, 255, 255, 0.55)' },
+    ],
+    stroke: '#090909',
+    outerRing: '#ffffff',
+    bezelBg: '#090909',
+    peg: '#ff4d2e',
+    accent: '#ff4d2e',
   },
 };
+
+function getSliceStyle(index: number, count: number, palette: CanvasThemePalette): SliceStyle {
+  const n = palette.slices.length;
+  let colorIdx = index % n;
+  // Prevent the final slice from matching slice 0 at the 12 o'clock seam
+  if (count > 1 && index === count - 1 && colorIdx === 0) {
+    colorIdx = count % 2 === 1 ? 1 : Math.min(3, n - 1);
+  }
+  return palette.slices[colorIdx];
+}
 
 function drawWheel(
   ctx: CanvasRenderingContext2D,
   size: number,
   segments: readonly WheelSegment[],
   physics: WheelPhysicsState,
-  theme: WheelTheme
+  theme: WheelTheme,
+  hubHovered: boolean,
+  isSpinning: boolean
 ) {
   const palette = CANVAS_THEMES[theme] ?? CANVAS_THEMES.obsidian;
   const cx = size / 2;
   const cy = size / 2;
-  const outerR = size * 0.455;
-  const wheelR = size * 0.415;
-  const hubR = size * 0.088;
+  const outerR = size * 0.462;
+  const wheelR = size * 0.422;
+  const hubR = size * 0.11;
+
+  const activeSeg = getSegmentAtRotation(physics.angle, segments);
+  const speedNorm = Math.min(1, Math.abs(physics.velocity) / 1400);
 
   ctx.clearRect(0, 0, size, size);
 
-  // 1. Machined outer anodized bezel
+  // 0. Deep sculptural drop shadow grounding the Bauhaus disc
   ctx.save();
-  const bezelGrad = ctx.createLinearGradient(0, cy - outerR, 0, cy + outerR);
-  bezelGrad.addColorStop(0, '#2c2c31');
-  bezelGrad.addColorStop(0.5, '#171719');
-  bezelGrad.addColorStop(1, '#0b0b0c');
   ctx.beginPath();
   ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-  ctx.fillStyle = bezelGrad;
+  ctx.shadowColor = isSpinning ? 'rgba(255, 77, 46, 0.25)' : 'rgba(0, 0, 0, 0.85)';
+  ctx.shadowBlur = isSpinning ? 46 : 36;
+  ctx.shadowOffsetY = 12;
+  ctx.fillStyle = palette.bezelBg;
   ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.restore();
+
+  // 1. Sculptural Architectural Outer Frame
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+  ctx.fillStyle = palette.bezelBg;
+  ctx.fill();
+
+  // Crisp Swiss chalk outer stroke
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = palette.outerRing;
   ctx.stroke();
 
-  // 60 precision degree ticks around bezel
+  // Geometric precision ticks around the outer track
   for (let i = 0; i < 60; i++) {
     const a = (i * 6 * Math.PI) / 180 - Math.PI / 2;
+    const isCardinal = i % 15 === 0;
     const isMajor = i % 5 === 0;
-    const r0 = outerR - (isMajor ? 10 : 6);
-    const r1 = outerR - 2;
+    const r0 = outerR - (isCardinal ? 11 : isMajor ? 7.5 : 4.5);
+    const r1 = outerR - 2.5;
     ctx.beginPath();
     ctx.moveTo(cx + r0 * Math.cos(a), cy + r0 * Math.sin(a));
     ctx.lineTo(cx + r1 * Math.cos(a), cy + r1 * Math.sin(a));
-    ctx.strokeStyle = isMajor ? 'rgba(240, 200, 80, 0.55)' : 'rgba(255, 255, 255, 0.14)';
-    ctx.lineWidth = isMajor ? 1.5 : 1;
+    ctx.strokeStyle = isCardinal
+      ? palette.accent
+      : isMajor
+        ? 'rgba(244, 241, 234, 0.55)'
+        : 'rgba(244, 241, 234, 0.16)';
+    ctx.lineWidth = isCardinal ? 2.5 : isMajor ? 1.25 : 0.85;
+    ctx.stroke();
+  }
+
+  // Velocity arc along outer perimeter when spinning fast
+  if (speedNorm > 0.08) {
+    const sweep = speedNorm * Math.PI * 1.35;
+    const leadAngle = ((physics.angle - 90) * Math.PI) / 180;
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerR, leadAngle - sweep, leadAngle);
+    ctx.strokeStyle = palette.accent;
+    ctx.lineWidth = 3;
     ctx.stroke();
   }
   ctx.restore();
 
-  // 2. Rotating wheel body
+  // 2. Rotating Bauhaus Poster Wheel Disc
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate((physics.angle * Math.PI) / 180);
@@ -105,20 +178,15 @@ function drawWheel(
   if (segments.length === 0) {
     ctx.beginPath();
     ctx.arc(0, 0, wheelR, 0, Math.PI * 2);
-    ctx.fillStyle = '#151517';
+    ctx.fillStyle = '#141416';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
     ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(244, 241, 234, 0.15)';
     ctx.stroke();
-
-    ctx.fillStyle = '#9a978f';
-    ctx.font = `500 ${Math.round(size * 0.03)}px "Geist Mono Variable", monospace`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('ADD ENTRIES TO SPIN', 0, 0);
   } else {
     segments.forEach((seg, index) => {
-      const fill = palette.fills[index % palette.fills.length];
+      const style = getSliceStyle(index, segments.length, palette);
+      const isActive = activeSeg?.id === seg.id;
       const startRad = ((seg.startAngle - 90) * Math.PI) / 180;
       const endRad = ((seg.endAngle - 90) * Math.PI) / 180;
 
@@ -130,106 +198,169 @@ function drawWheel(
         ctx.arc(0, 0, wheelR, startRad, endRad);
         ctx.closePath();
       }
-      ctx.fillStyle = fill;
+      ctx.fillStyle = style.fill;
       ctx.fill();
-      ctx.lineWidth = 1.5;
+
+      // Bold Bauhaus print divider lines
+      ctx.lineWidth = segments.length > 20 ? 1.5 : 2.5;
       ctx.strokeStyle = palette.stroke;
       ctx.stroke();
 
-      // Radial label
+      // Active wedge subtle outer vermilion/chalk band
+      if (isActive && segments.length > 1) {
+        ctx.beginPath();
+        ctx.arc(0, 0, wheelR - 3, startRad + 0.01, endRad - 0.01);
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = style.fill === '#ff4d2e' ? '#090909' : palette.accent;
+        ctx.stroke();
+      }
+
+      // Bold Swiss radial typography
       if (seg.sweepAngle >= 7) {
         const midRad = ((seg.midAngle - 90) * Math.PI) / 180;
         ctx.save();
         ctx.rotate(midRad);
-        const isLightSlice = fill === '#facc15' || fill === '#f8fafc';
-        ctx.fillStyle = isLightSlice ? palette.lightText : palette.text;
+
+        // Crisp inner catalog index (01, 02, ...)
+        if (seg.sweepAngle >= 16) {
+          ctx.fillStyle = style.indexText;
+          ctx.font = `600 ${Math.round(size * 0.022)}px "Geist Mono Variable", monospace`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(index + 1).padStart(2, '0'), hubR + size * 0.032, 0);
+        }
+
+        // Oversized bold uppercase label
+        ctx.fillStyle = style.text;
         const fontSize =
-          segments.length > 16
+          segments.length > 20
             ? Math.round(size * 0.022)
-            : segments.length > 10
-              ? Math.round(size * 0.026)
-              : Math.round(size * 0.031);
-        ctx.font = `600 ${fontSize}px "Geist Variable", sans-serif`;
+            : segments.length > 12
+              ? Math.round(size * 0.027)
+              : segments.length > 6
+                ? Math.round(size * 0.033)
+                : Math.round(size * 0.04);
+        ctx.font = `800 ${fontSize}px "Geist Variable", sans-serif`;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        const maxChars = segments.length > 12 ? 11 : 14;
+        const maxChars = segments.length > 14 ? 10 : segments.length > 8 ? 12 : 14;
         const label =
           seg.name.length > maxChars ? `${seg.name.slice(0, maxChars - 1)}…` : seg.name;
-        ctx.fillText(label.toUpperCase(), wheelR - size * 0.055, 0);
+        ctx.fillText(label.toUpperCase(), wheelR - size * 0.06, 0);
         ctx.restore();
       }
     });
 
-    // Metallic perimeter pegs at each segment boundary
+    // Crisp architectural boundary pins
     if (segments.length > 1) {
       segments.forEach((seg) => {
         const pegRad = ((seg.startAngle - 90) * Math.PI) / 180;
-        const px = (wheelR - 7) * Math.cos(pegRad);
-        const py = (wheelR - 7) * Math.sin(pegRad);
+        const px = (wheelR - 10) * Math.cos(pegRad);
+        const py = (wheelR - 10) * Math.sin(pegRad);
+
         ctx.beginPath();
-        ctx.arc(px, py, 3.2, 0, Math.PI * 2);
-        ctx.fillStyle = palette.peg;
+        ctx.arc(px, py, 3.8, 0, Math.PI * 2);
+        ctx.fillStyle = '#f4f1ea';
         ctx.fill();
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = '#090909';
         ctx.stroke();
       });
     }
   }
 
-  // Subtle recessed inner ring
+  // Crisp inner black perimeter border
   ctx.beginPath();
   ctx.arc(0, 0, wheelR, 0, Math.PI * 2);
   ctx.lineWidth = 3;
-  ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+  ctx.strokeStyle = '#090909';
   ctx.stroke();
-
-  // Machined center hub cap
-  const hubGrad = ctx.createRadialGradient(-hubR * 0.3, -hubR * 0.3, 2, 0, 0, hubR);
-  hubGrad.addColorStop(0, '#36363c');
-  hubGrad.addColorStop(1, '#121214');
-  ctx.beginPath();
-  ctx.arc(0, 0, hubR, 0, Math.PI * 2);
-  ctx.fillStyle = hubGrad;
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(240, 200, 80, 0.45)';
-  ctx.stroke();
-
-  // Gold center spindle dot
-  ctx.beginPath();
-  ctx.arc(0, 0, hubR * 0.38, 0, Math.PI * 2);
-  ctx.fillStyle = '#f0c850';
-  ctx.fill();
 
   ctx.restore();
 
-  // 3. Spring-loaded vermilion flapper needle at 12 o'clock
+  // 3. Subtle studio paper/matte sheen (keeps colors vivid while adding physical depth)
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, wheelR, 0, Math.PI * 2);
+  ctx.clip();
+  const sheenGrad = ctx.createLinearGradient(
+    cx - wheelR,
+    cy - wheelR,
+    cx + wheelR * 0.6,
+    cy + wheelR * 0.6
+  );
+  sheenGrad.addColorStop(0, 'rgba(255, 255, 255, 0.07)');
+  sheenGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0)');
+  sheenGrad.addColorStop(1, 'rgba(0, 0, 0, 0.16)');
+  ctx.fillStyle = sheenGrad;
+  ctx.fillRect(cx - wheelR, cy - wheelR, wheelR * 2, wheelR * 2);
+  ctx.restore();
+
+  // 4. Bold Bauhaus Center Medallion ("SPIN" push button)
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Crisp outer isolation ring
+  ctx.beginPath();
+  ctx.arc(0, 0, hubR + 4, 0, Math.PI * 2);
+  ctx.fillStyle = '#090909';
+  ctx.fill();
+
+  const isHoverActive = hubHovered && !isSpinning && segments.length > 0;
+  ctx.beginPath();
+  ctx.arc(0, 0, hubR, 0, Math.PI * 2);
+  ctx.fillStyle = isHoverActive ? '#ff4d2e' : '#0e0e10';
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = isHoverActive ? '#ffffff' : '#f4f1ea';
+  ctx.stroke();
+
+  // Bold SPIN label
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 ${Math.round(size * 0.029)}px "Geist Mono Variable", monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(isSpinning ? '···' : 'SPIN', 0, 1);
+  ctx.restore();
+
+  // 5. High-Contrast Architectural Pointer Assembly at 12 o'clock
   ctx.save();
   const pivotX = cx;
   const pivotY = cy - outerR + 6;
+
+  // Fixed mounting collar
+  ctx.beginPath();
+  ctx.arc(pivotX, pivotY, 12, 0, Math.PI * 2);
+  ctx.fillStyle = '#090909';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#f4f1ea';
+  ctx.stroke();
+
+  // Rotating spring-loaded Bauhaus pointer blade
   ctx.translate(pivotX, pivotY);
   ctx.rotate((physics.flapperAngle * Math.PI) / 180);
 
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
-  ctx.shadowBlur = 8;
-  ctx.shadowOffsetY = 3;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 4;
 
   ctx.beginPath();
-  ctx.moveTo(0, 32);
-  ctx.lineTo(-9, 2);
-  ctx.arc(0, 0, 9, Math.PI, 0, false);
+  ctx.moveTo(0, 38);
+  ctx.lineTo(-10, 4);
+  ctx.arc(0, 0, 10, Math.PI * 0.88, Math.PI * 0.12, false);
   ctx.closePath();
-  ctx.fillStyle = '#e8522e';
+  ctx.fillStyle = '#ff4d2e';
   ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = '#111112';
+  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = '#090909';
   ctx.stroke();
 
+  // Crisp chalk center pin
   ctx.shadowBlur = 0;
   ctx.beginPath();
   ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
-  ctx.fillStyle = '#f0c850';
+  ctx.fillStyle = '#f4f1ea';
   ctx.fill();
   ctx.restore();
 }
@@ -243,6 +374,8 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
     const physicsRef = useRef<WheelPhysicsState>(createInitialPhysics(0, segments));
     const spinningRef = useRef(false);
     const draggingRef = useRef(false);
+    const hubHoveredRef = useRef(false);
+    const pointerDownInHubRef = useRef(false);
     const lastPointerAngleRef = useRef(0);
     const dragVelocityRef = useRef(0);
     const lastDragTimeRef = useRef(0);
@@ -265,6 +398,16 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
       onSpinStartRef.current = onSpinStart;
     });
 
+    const isInsideHub = (clientX: number, clientY: number): boolean => {
+      const canvas = canvasRef.current;
+      if (!canvas) return false;
+      const rect = canvas.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dist = Math.hypot(clientX - cx, clientY - cy);
+      return dist <= rect.width * 0.12;
+    };
+
     const renderFrame = useCallback(() => {
       const canvas = canvasRef.current;
       if (!canvas) return;
@@ -272,7 +415,7 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
       if (!ctx) return;
 
       const rect = canvas.getBoundingClientRect();
-      const size = Math.max(240, Math.round(rect.width || 420));
+      const size = Math.max(240, Math.round(rect.width || 480));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const targetPx = Math.round(size * dpr);
 
@@ -282,7 +425,15 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
       }
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawWheel(ctx, size, segmentsRef.current, physicsRef.current, themeRef.current);
+      drawWheel(
+        ctx,
+        size,
+        segmentsRef.current,
+        physicsRef.current,
+        themeRef.current,
+        hubHoveredRef.current,
+        spinningRef.current
+      );
     }, []);
 
     const startLoop = useCallback(() => {
@@ -313,6 +464,7 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
 
         if (step.settled && spinningRef.current) {
           spinningRef.current = false;
+          renderFrame();
           const winner = getSegmentAtRotation(step.state.angle, segmentsRef.current);
           if (winner) {
             onSpinCompleteRef.current(winner);
@@ -366,15 +518,17 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
       [renderFrame, startLoop]
     );
 
+    const launchRandomSpin = useCallback(() => {
+      const velocity = 1100 + secureRandomFloat() * 620;
+      launchWithVelocity(velocity);
+    }, [launchWithVelocity]);
+
     useImperativeHandle(
       ref,
       () => ({
-        launchSpin: () => {
-          const velocity = 1050 + secureRandomFloat() * 600;
-          launchWithVelocity(velocity);
-        },
+        launchSpin: launchRandomSpin,
       }),
-      [launchWithVelocity]
+      [launchRandomSpin]
     );
 
     useEffect(() => {
@@ -405,6 +559,13 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
       if (spinningRef.current || segmentsRef.current.length === 0) return;
       const canvas = canvasRef.current;
       if (!canvas) return;
+
+      if (isInsideHub(e.clientX, e.clientY)) {
+        pointerDownInHubRef.current = true;
+        return;
+      }
+
+      pointerDownInHubRef.current = false;
       const rect = canvas.getBoundingClientRect();
       draggingRef.current = true;
       dragVelocityRef.current = 0;
@@ -419,6 +580,14 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
     };
 
     const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      const overHub = isInsideHub(e.clientX, e.clientY);
+      if (overHub !== hubHoveredRef.current) {
+        hubHoveredRef.current = overHub;
+        if (!spinningRef.current && !draggingRef.current) {
+          renderFrame();
+        }
+      }
+
       if (!draggingRef.current) return;
       const canvas = canvasRef.current;
       if (!canvas) return;
@@ -467,6 +636,14 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
     };
 
     const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (pointerDownInHubRef.current) {
+        pointerDownInHubRef.current = false;
+        if (isInsideHub(e.clientX, e.clientY)) {
+          launchRandomSpin();
+        }
+        return;
+      }
+
       if (!draggingRef.current) return;
       draggingRef.current = false;
       canvasRef.current?.releasePointerCapture(e.pointerId);
@@ -481,16 +658,26 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
       }
     };
 
+    const handlePointerLeave = () => {
+      if (hubHoveredRef.current) {
+        hubHoveredRef.current = false;
+        if (!spinningRef.current && !draggingRef.current) {
+          renderFrame();
+        }
+      }
+    };
+
     return (
-      <div className="display-wheel-canvas relative w-full max-w-[460px] aspect-square flex items-center justify-center select-none">
+      <div className="display-wheel-canvas relative w-full max-w-[500px] aspect-square flex items-center justify-center select-none">
         <canvas
           ref={canvasRef}
           role="img"
-          aria-label={`Interactive physics lottery wheel with ${segments.length} entries. Drag to flick-spin or use the Spin button.`}
+          aria-label={`Interactive physics lottery wheel with ${segments.length} entries. Click center hub to spin or drag rim to flick-spin.`}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onPointerLeave={handlePointerLeave}
           className={`w-full h-full touch-none ${
             segments.length > 0 && !isSpinning ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
           }`}
