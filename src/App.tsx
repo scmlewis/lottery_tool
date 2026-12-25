@@ -249,7 +249,7 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-background text-on-surface font-sans pb-24 md:pb-14 relative">
+    <div className="app-shell min-h-[100dvh] bg-background text-on-surface font-sans pb-24 md:pb-14 relative">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-3 focus:py-2 focus:rounded-lg focus:bg-primary focus:text-on-primary focus:text-xs focus:font-semibold"
@@ -412,6 +412,12 @@ function AppContent() {
                 }}
                 onDeleteRoster={(id) => dispatch({ type: 'DELETE_ROSTER', id })}
                 onRecordWin={(params) => dispatch({ type: 'RECORD_WHEEL_WIN', ...params })}
+                onToggleRemoveWinner={(checked) =>
+                  dispatch({
+                    type: 'UPDATE_SETTINGS',
+                    settings: { ...workspace.settings, removeWinnerAfterDraw: checked },
+                  })
+                }
               />
             </Suspense>
           )}

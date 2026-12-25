@@ -111,8 +111,8 @@ function drawWheel(
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.fillStyle = '#6e6c73';
-    ctx.font = `600 ${Math.round(size * 0.032)}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = '#9a978f';
+    ctx.font = `500 ${Math.round(size * 0.03)}px "Geist Mono Variable", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('ADD ENTRIES TO SPIN', 0, 0);
@@ -149,7 +149,7 @@ function drawWheel(
             : segments.length > 10
               ? Math.round(size * 0.026)
               : Math.round(size * 0.031);
-        ctx.font = `700 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+        ctx.font = `600 ${fontSize}px "Geist Variable", sans-serif`;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
         const maxChars = segments.length > 12 ? 11 : 14;
@@ -386,8 +386,14 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
     useEffect(() => {
       const handleResize = () => renderFrame();
       window.addEventListener('resize', handleResize);
+      let observer: ResizeObserver | null = null;
+      if (canvasRef.current && typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(() => renderFrame());
+        observer.observe(canvasRef.current);
+      }
       return () => {
         window.removeEventListener('resize', handleResize);
+        observer?.disconnect();
         if (rafRef.current !== null) {
           cancelAnimationFrame(rafRef.current);
           rafRef.current = null;
@@ -476,7 +482,7 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
     };
 
     return (
-      <div className="relative w-full max-w-[460px] aspect-square flex items-center justify-center select-none">
+      <div className="display-wheel-canvas relative w-full max-w-[460px] aspect-square flex items-center justify-center select-none">
         <canvas
           ref={canvasRef}
           role="img"

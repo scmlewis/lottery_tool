@@ -30,6 +30,7 @@ import { DrawReceipt, createDrawReceipt, formatReceiptForChat } from '../lib/fai
 import { generateId } from '../lib/random';
 import { useTransientFlag } from '../hooks/useTransientFlag';
 import RosterBar from './ui/RosterBar';
+import Switch from './ui/Switch';
 import PhysicsWheelCanvas, { PhysicsWheelHandle } from './wheel/PhysicsWheelCanvas';
 
 interface WheelViewProps {
@@ -61,6 +62,7 @@ interface WheelViewProps {
     receiptDigest?: string;
     activity: ReturnType<typeof createActivity>;
   }) => void;
+  onToggleRemoveWinner: (checked: boolean) => void;
 }
 
 interface PendingOutcome {
@@ -105,6 +107,7 @@ export default function WheelView({
   onSaveRoster,
   onDeleteRoster,
   onRecordWin,
+  onToggleRemoveWinner,
 }: WheelViewProps) {
   const [newItemName, setNewItemName] = useState('');
   const [bulkText, setBulkText] = useState('');
@@ -351,7 +354,7 @@ export default function WheelView({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
       transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-      className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
+      className="display-root grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
     >
       {/* Left Configuration Column */}
       <section className="lg:col-span-4 space-y-5 wheel-sidebar">
@@ -463,6 +466,16 @@ export default function WheelView({
 
         {/* Entries Panel */}
         <div className="studio-panel p-5 space-y-5">
+          <div className="pb-4 border-b border-white/[0.06]">
+            <Switch
+              id="wheel-auto-remove"
+              label="Auto-remove drawn entries"
+              description="Remove winners from the wheel after each draw so they are not picked twice."
+              checked={settings.removeWinnerAfterDraw}
+              onChange={onToggleRemoveWinner}
+            />
+          </div>
+
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-on-surface">
@@ -742,8 +755,8 @@ export default function WheelView({
             {pendingOutcome ? `Winner selected: ${pendingOutcome.segment.name}` : ''}
           </div>
 
-          <div className="w-full space-y-3 mb-4 relative z-10">
-            <div className="flex items-center justify-between gap-2">
+          <div className="w-full space-y-3 mb-2 relative z-10 shrink-0">
+            <div className="display-stage-header flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-on-surface-variant">Wheel stage</span>
               {segments.length === 0 ? (
                 <span className="inline-flex items-center gap-1.5 text-xs font-mono text-primary">
@@ -879,7 +892,7 @@ export default function WheelView({
             )}
           </AnimatePresence>
 
-          <div className="w-full flex flex-col items-center justify-center my-2 relative z-10">
+          <div className="display-wheel-area w-full flex flex-col items-center justify-center my-2 relative z-10">
             <PhysicsWheelCanvas
               ref={wheelRef}
               segments={segments}
@@ -891,14 +904,14 @@ export default function WheelView({
               onSpinComplete={handleSpinComplete}
             />
             {!isSpinning && !pendingOutcome && segments.length > 0 && (
-              <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-on-surface-variant pointer-events-none">
+              <p className="display-hide mt-2 inline-flex items-center gap-1.5 text-xs text-on-surface-variant pointer-events-none">
                 <HandGrabbing size={14} weight="regular" className="text-primary" aria-hidden="true" />
                 Drag and flick the rim to spin, or press <kbd className="kbd-cap">Space</kbd>
               </p>
             )}
           </div>
 
-          <div className="w-full space-y-4 pt-5 border-t border-white/[0.06] relative z-10">
+          <div className="w-full space-y-4 pt-4 border-t border-white/[0.06] relative z-10 shrink-0">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-2 text-xs text-on-surface-variant">
                 <span>
@@ -922,7 +935,7 @@ export default function WheelView({
               </button>
             </div>
 
-            <dl className="grid grid-cols-3 gap-2.5 text-center">
+            <dl className="display-hide grid grid-cols-3 gap-2.5 text-center">
               <div className="studio-well py-2.5 px-3">
                 <dt className="text-[11px] text-on-surface-variant">Total spins</dt>
                 <dd className="text-base font-semibold font-mono text-on-surface tabular-nums mt-0.5">

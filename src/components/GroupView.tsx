@@ -198,9 +198,9 @@ export default function GroupView({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
       transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-      className="space-y-8"
+      className="display-root space-y-8"
     >
-      <div className="space-y-1">
+      <div className="display-hide space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight text-on-surface">Team organizer</h1>
         <p className="text-on-surface-variant text-xs leading-relaxed max-w-lg">
           Add members, optionally set keep-apart or keep-together rules, then organize into balanced
@@ -208,8 +208,8 @@ export default function GroupView({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-        <section className="lg:col-span-5 space-y-5">
+      <div className="display-grid grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+        <section className="display-hide lg:col-span-5 space-y-5">
           <RosterBar
             rosters={rosters}
             currentMembers={parsedMembers}
@@ -428,9 +428,9 @@ export default function GroupView({
           </div>
         </section>
 
-        <section className="lg:col-span-7 bezel-outer">
-          <div className="bezel-inner p-6 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        <section className="display-stage lg:col-span-7 bezel-outer">
+          <div className="bezel-inner p-6 flex flex-col gap-6">
+            <div className="display-stage-header flex flex-wrap items-center justify-between gap-2 shrink-0">
               <span className="text-xs font-medium text-on-surface-variant">Team board</span>
               <span className="text-xs font-mono text-on-surface-variant tabular-nums">
                 {parsedMembers.length > 0
@@ -443,7 +443,7 @@ export default function GroupView({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="display-board-grid grid grid-cols-1 md:grid-cols-2 gap-4 custom-scrollbar">
               {groups.length === 0 ? (
                 <div className="col-span-full studio-well py-12 px-6 text-center space-y-2">
                   <p className="text-sm font-medium text-on-surface">No teams organized yet</p>
@@ -537,7 +537,15 @@ export default function GroupView({
               )}
             </div>
 
-            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-white/[0.06]">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/[0.06] shrink-0">
+              <button
+                type="button"
+                onClick={handleOrganize}
+                className="hidden display-only btn-primary px-4 py-2 text-xs mr-auto"
+              >
+                <Shuffle size={14} weight="bold" aria-hidden="true" />
+                Re-shuffle
+              </button>
               <button
                 type="button"
                 onClick={() => void handleCopyLists()}

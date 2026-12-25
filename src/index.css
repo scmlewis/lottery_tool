@@ -110,20 +110,121 @@
   cursor: none !important;
 }
 
-/* Display / Projector Mode: hide app chrome & wheel sidebar, spotlight the stage. */
+/* Display / Projector Mode: lock to 100dvh, hide chrome & sidebars, fit active stage to screen */
+body.display-mode {
+  overflow: hidden;
+}
+
+body.display-mode .app-shell {
+  height: 100dvh;
+  min-height: 100dvh;
+  padding-bottom: 0 !important;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
 body.display-mode header,
 body.display-mode nav,
-body.display-mode .wheel-sidebar {
+body.display-mode .wheel-sidebar,
+body.display-mode .display-hide {
   display: none !important;
 }
 
-body.display-mode .wheel-stage {
-  grid-column: 1 / -1 !important;
-  min-height: 85dvh !important;
+body.display-mode main {
+  max-width: none !important;
+  width: 100%;
+  flex: 1 1 0%;
+  min-height: 0;
+  padding: 1rem !important;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
 }
 
-body.display-mode main {
-  padding-top: 1.5rem !important;
+@media (min-width: 768px) {
+  body.display-mode main {
+    padding: 1.5rem !important;
+  }
+}
+
+body.display-mode .display-root {
+  flex: 1 1 0%;
+  min-height: 0;
+  height: 100%;
+  display: flex !important;
+  flex-direction: column;
+  gap: 0 !important;
+  overflow: hidden;
+}
+
+body.display-mode .display-grid {
+  flex: 1 1 0%;
+  min-height: 0;
+  height: 100%;
+  display: flex !important;
+  flex-direction: column;
+}
+
+body.display-mode .display-stage,
+body.display-mode .wheel-stage {
+  flex: 1 1 0%;
+  min-height: 0 !important;
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+body.display-mode .display-stage > .bezel-inner,
+body.display-mode .wheel-stage > .bezel-inner {
+  flex: 1 1 0%;
+  min-height: 0 !important;
+  height: 100%;
+}
+
+body.display-mode .display-wheel-area {
+  flex: 1 1 0%;
+  min-height: 0;
+  margin: 0 !important;
+}
+
+body.display-mode .display-wheel-canvas {
+  width: auto !important;
+  height: 100% !important;
+  max-width: min(86vw, 72dvh) !important;
+  max-height: min(72dvh, 86vw) !important;
+}
+
+body.display-mode .display-only {
+  display: inline-flex !important;
+}
+
+body.display-mode .display-only-bar {
+  display: flex !important;
+}
+
+body.display-mode .display-stage-header {
+  padding-right: 5.5rem;
+}
+
+body.display-mode .display-board-grid {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+}
+
+@media (min-width: 1024px) {
+  body.display-mode .display-board-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (min-width: 1440px) {
+  body.display-mode .display-board-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
 }
 
 body.display-mode::after {

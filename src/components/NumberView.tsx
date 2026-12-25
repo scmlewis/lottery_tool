@@ -245,17 +245,17 @@ export default function NumberView({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
       transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-      className="space-y-8"
+      className="display-root space-y-8"
     >
-      <div className="space-y-1">
+      <div className="display-hide space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight text-on-surface">Number generator</h1>
         <p className="text-on-surface-variant text-xs leading-relaxed">
           Cryptographically unbiased sampling with optional bonus ball, exclusion pool, and live odds.
         </p>
       </div>
 
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-        <div className="lg:col-span-4 space-y-5">
+      <section className="display-grid grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+        <div className="display-hide lg:col-span-4 space-y-5">
           <div className="studio-panel p-5 space-y-5">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-medium text-on-surface">Parameters</h2>
@@ -470,10 +470,10 @@ export default function NumberView({
           </div>
         </div>
 
-        <div className="lg:col-span-8 space-y-6">
-          <div className="bezel-outer">
-            <div className="bezel-inner p-6 md:p-8 text-center space-y-6">
-              <div className="flex items-center justify-between gap-2">
+        <div className="display-stage lg:col-span-8 space-y-6">
+          <div className="display-stage bezel-outer">
+            <div className="bezel-inner p-6 md:p-8 text-center flex flex-col justify-between gap-6">
+              <div className="display-stage-header flex items-center justify-between gap-2 shrink-0">
                 <span className="text-xs font-medium text-on-surface-variant">Draw tray</span>
                 <span className="text-xs font-mono text-on-surface-variant tabular-nums">
                   {odds
@@ -482,7 +482,7 @@ export default function NumberView({
                 </span>
               </div>
 
-              <div className="studio-well py-12 px-5">
+              <div className="studio-well flex-1 flex flex-col items-center justify-center py-12 px-5">
                 <div
                   aria-live="polite"
                   className="flex flex-wrap justify-center gap-3.5 md:gap-4 min-h-[104px] items-center"
@@ -600,10 +600,25 @@ export default function NumberView({
                   </div>
                 )}
               </div>
+
+              <div className="hidden display-only-bar w-full items-center justify-between gap-4 pt-4 border-t border-white/[0.06] shrink-0">
+                <span className="text-xs text-on-surface-variant">
+                  Press <kbd className="kbd-cap">Space</kbd> to draw
+                </span>
+                <button
+                  type="button"
+                  onClick={handleDrawNumbers}
+                  disabled={!canDraw}
+                  className="btn-primary px-7 py-3 text-sm"
+                >
+                  <DiceFive size={17} weight="bold" aria-hidden="true" />
+                  {isDrawing ? 'Drawing...' : 'Draw numbers'}
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="space-y-3.5">
+          <div className="display-hide space-y-3.5">
             <div className="flex justify-between items-center">
               <h2 className="text-sm font-semibold text-on-surface">
                 Batch history{' '}
