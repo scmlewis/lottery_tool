@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
-import { WheelTheme } from '../../types';
+import { AppMood, WheelTheme } from '../../types';
 import { WheelSegment, getSegmentAtRotation } from '../../lib/wheelMath';
 import {
   WheelPhysicsState,
@@ -18,6 +18,7 @@ export interface PhysicsWheelHandle {
 interface PhysicsWheelCanvasProps {
   segments: WheelSegment[];
   theme: WheelTheme;
+  mood?: AppMood;
   isSpinning: boolean;
   onSpinStart: () => void;
   onPegCross: (speedNorm: number) => void;
@@ -85,6 +86,41 @@ const CANVAS_THEMES: Record<WheelTheme, CanvasThemePalette> = {
   },
 };
 
+const MOOD_DEFAULT_PALETTES: Record<AppMood, CanvasThemePalette> = {
+  // Editorial Noir — Bauhaus Chalk, Obsidian, Electric Vermilion & Warm Stone
+  noir: CANVAS_THEMES.obsidian,
+  // Festive Gala — Deep Velvet Crimson, Champagne Gold, Ruby & Warm Ivory
+  festive: {
+    slices: [
+      { fill: '#8f1d24', text: '#fef6e8', indexText: 'rgba(254, 246, 232, 0.5)' },
+      { fill: '#f5c451', text: '#1c070a', indexText: 'rgba(28, 7, 10, 0.5)' },
+      { fill: '#4a0f14', text: '#fef6e8', indexText: 'rgba(254, 246, 232, 0.45)' },
+      { fill: '#fef3d8', text: '#1c070a', indexText: 'rgba(28, 7, 10, 0.45)' },
+      { fill: '#b8252f', text: '#fef6e8', indexText: 'rgba(254, 246, 232, 0.5)' },
+    ],
+    stroke: '#24070a',
+    outerRing: '#f5c451',
+    bezelBg: '#24070a',
+    peg: '#f5c451',
+    accent: '#f5c451',
+  },
+  // Daylight Team — Bright Coral, Cobalt, Emerald, Marigold & Crisp White
+  daylight: {
+    slices: [
+      { fill: '#ffffff', text: '#14161c', indexText: 'rgba(20, 22, 28, 0.42)' },
+      { fill: '#f05236', text: '#ffffff', indexText: 'rgba(255, 255, 255, 0.6)' },
+      { fill: '#2563eb', text: '#ffffff', indexText: 'rgba(255, 255, 255, 0.6)' },
+      { fill: '#fbbf24', text: '#14161c', indexText: 'rgba(20, 22, 28, 0.5)' },
+      { fill: '#10b981', text: '#ffffff', indexText: 'rgba(255, 255, 255, 0.6)' },
+    ],
+    stroke: '#14161c',
+    outerRing: '#14161c',
+    bezelBg: '#ffffff',
+    peg: '#14161c',
+    accent: '#f05236',
+  },
+};
+
 function getSliceStyle(index: number, count: number, palette: CanvasThemePalette): SliceStyle {
   const n = palette.slices.length;
   let colorIdx = index % n;
@@ -101,10 +137,14 @@ function drawWheel(
   segments: readonly WheelSegment[],
   physics: WheelPhysicsState,
   theme: WheelTheme,
+  mood: AppMood,
   hubHovered: boolean,
   isSpinning: boolean
 ) {
-  const palette = CANVAS_THEMES[theme] ?? CANVAS_THEMES.obsidian;
+  const palette =
+    theme === 'obsidian'
+      ? MOOD_DEFAULT_PALETTES[mood] ?? CANVAS_THEMES.obsidian
+      : CANVAS_THEMES[theme] ?? CANVAS_THEMES.obsidian;
   const cx = size / 2;
   const cy = size / 2;
   const outerR = size * 0.462;
@@ -379,7 +419,7 @@ function drawWheel(
 
 const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProps>(
   function PhysicsWheelCanvas(
-    { segments, theme, isSpinning, onSpinStart, onPegCross, onTelemetry, onSpinComplete },
+    { segments, theme, mood = 'noir', isSpinning, onSpinStart, onPegCross, onTelemetry, onSpinComplete },
     ref
   ) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -396,6 +436,7 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
 
     const segmentsRef = useRef(segments);
     const themeRef = useRef(theme);
+    const moodRef = useRef(mood);
     const onPegCrossRef = useRef(onPegCross);
     const onTelemetryRef = useRef(onTelemetry);
     const onSpinCompleteRef = useRef(onSpinComplete);
@@ -404,6 +445,7 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
     useEffect(() => {
       segmentsRef.current = segments;
       themeRef.current = theme;
+      moodRef.current = mood;
       onPegCrossRef.current = onPegCross;
       onTelemetryRef.current = onTelemetry;
       onSpinCompleteRef.current = onSpinComplete;
@@ -443,6 +485,7 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
         segmentsRef.current,
         physicsRef.current,
         themeRef.current,
+        moodRef.current,
         hubHoveredRef.current,
         spinningRef.current
       );
@@ -547,7 +590,7 @@ const PhysicsWheelCanvas = forwardRef<PhysicsWheelHandle, PhysicsWheelCanvasProp
       renderFrame();
       const seg = getSegmentAtRotation(physicsRef.current.angle, segments);
       onTelemetryRef.current?.(0, seg?.name ?? '—');
-    }, [segments, theme, renderFrame]);
+    }, [segments, theme, mood, renderFrame]);
 
     useEffect(() => {
       const handleResize = () => renderFrame();

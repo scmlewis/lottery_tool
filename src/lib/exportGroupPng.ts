@@ -1,4 +1,4 @@
-import { GroupAssignment } from '../types';
+import { AppMood, GroupAssignment } from '../types';
 
 const ACCENT_HEX: Record<string, string> = {
   'border-primary': '#f0c850',
@@ -14,8 +14,22 @@ const ACCENT_HEX: Record<string, string> = {
 /**
  * Renders a high-DPI Tactile Studio team sheet PNG via Canvas and triggers download.
  */
-export function exportGroupsAsPng(groups: readonly GroupAssignment[], filename = 'teams.png'): boolean {
+export function exportGroupsAsPng(
+  groups: readonly GroupAssignment[],
+  filename = 'teams.png',
+  options: { eventTitle?: string; mood?: AppMood } = {}
+): boolean {
   if (groups.length === 0 || typeof document === 'undefined') return false;
+  const mood = options.mood ?? 'noir';
+  const bg = mood === 'daylight' ? '#f8f5ef' : mood === 'festive' ? '#1c070a' : '#0f0f10';
+  const cardBg = mood === 'daylight' ? '#ffffff' : mood === 'festive' ? '#2c0c11' : '#19191b';
+  const rowBg = mood === 'daylight' ? '#f2eee6' : mood === 'festive' ? '#1f0609' : '#0b0b0c';
+  const ink = mood === 'daylight' ? '#14161c' : '#fef6e8';
+  const muted = mood === 'daylight' ? '#606572' : mood === 'festive' ? '#d6b092' : '#a39e93';
+  const accentMain = mood === 'festive' ? '#f5c451' : '#f05236';
+  const headerTitle = options.eventTitle?.trim()
+    ? options.eventTitle.trim().toUpperCase()
+    : 'LUCKY DRAW // TEAM ROSTER';
 
   const cols = groups.length === 1 ? 1 : groups.length <= 4 ? 2 : 3;
   const rows = Math.ceil(groups.length / cols);
@@ -39,29 +53,21 @@ export function exportGroupsAsPng(groups: readonly GroupAssignment[], filename =
   ctx.scale(dpr, dpr);
 
   // Background
-  ctx.fillStyle = '#0f0f10';
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle dot grid
-  ctx.fillStyle = 'rgba(255,255,255,0.04)';
-  for (let x = 12; x < width; x += 24) {
-    for (let y = 12; y < height; y += 24) {
-      ctx.fillRect(x, y, 1.5, 1.5);
-    }
-  }
-
   // Header
-  ctx.fillStyle = '#e8522e';
+  ctx.fillStyle = accentMain;
   ctx.beginPath();
   ctx.arc(pad + 6, 44, 5, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#eceae6';
+  ctx.fillStyle = ink;
   ctx.font = '800 24px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('LUCKY DRAW // TEAM ROSTER', pad + 22, 52);
+  ctx.fillText(headerTitle, pad + 22, 52);
 
   const totalMembers = groups.reduce((acc, g) => acc + g.members.length, 0);
-  ctx.fillStyle = '#a39e93';
+  ctx.fillStyle = muted;
   ctx.font = '600 13px "JetBrains Mono", monospace';
   ctx.textAlign = 'right';
   ctx.fillText(
@@ -80,8 +86,8 @@ export function exportGroupsAsPng(groups: readonly GroupAssignment[], filename =
     const accent = ACCENT_HEX[group.color] ?? '#f0c850';
 
     // Card fill
-    ctx.fillStyle = '#19191b';
-    ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+    ctx.fillStyle = cardBg;
+    ctx.strokeStyle = mood === 'daylight' ? 'rgba(20,22,28,0.12)' : 'rgba(255,255,255,0.09)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.roundRect(x, y, cardW, cardH, 10);
@@ -93,20 +99,20 @@ export function exportGroupsAsPng(groups: readonly GroupAssignment[], filename =
     ctx.fillRect(x, y + 10, 4, cardH - 20);
 
     // Group Title
-    ctx.fillStyle = '#eceae6';
+    ctx.fillStyle = ink;
     ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
     const title = group.name.length > 22 ? `${group.name.slice(0, 21)}…` : group.name;
     ctx.fillText(title, x + 20, y + 36);
 
     // Count badge
-    ctx.fillStyle = '#f0c850';
+    ctx.fillStyle = accentMain;
     ctx.font = '700 11px "JetBrains Mono", monospace';
     ctx.textAlign = 'right';
     ctx.fillText(`${group.members.length}`, x + cardW - 18, y + 35);
     ctx.textAlign = 'left';
 
     // Divider
-    ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+    ctx.strokeStyle = mood === 'daylight' ? 'rgba(20,22,28,0.08)' : 'rgba(255,255,255,0.07)';
     ctx.beginPath();
     ctx.moveTo(x + 18, y + 52);
     ctx.lineTo(x + cardW - 18, y + 52);
@@ -116,12 +122,12 @@ export function exportGroupsAsPng(groups: readonly GroupAssignment[], filename =
     group.members.forEach((member, mIdx) => {
       const my = y + 80 + mIdx * 34;
       const isPinned = group.pinnedMembers?.includes(member);
-      ctx.fillStyle = '#0b0b0c';
+      ctx.fillStyle = rowBg;
       ctx.beginPath();
       ctx.roundRect(x + 16, my - 18, cardW - 32, 26, 6);
       ctx.fill();
 
-      ctx.fillStyle = isPinned ? '#f0c850' : '#eceae6';
+      ctx.fillStyle = isPinned ? accentMain : ink;
       ctx.font = '500 13px "Plus Jakarta Sans", system-ui, sans-serif';
       const label = `${isPinned ? '★ ' : ''}${member}`;
       ctx.fillText(label.length > 30 ? `${label.slice(0, 29)}…` : label, x + 26, my - 1);

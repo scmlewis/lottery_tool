@@ -21,6 +21,8 @@ export const defaultSettings: Settings = {
   confettiEnabled: true,
   autoAdvanceSeconds: 0,
   wheelTheme: 'obsidian',
+  mood: 'noir',
+  eventTitle: '',
 };
 
 export const defaultGroupDraft: GroupDraftState = {
@@ -77,6 +79,11 @@ export function sanitizeWorkspace(input: unknown): PersistedWorkspaceV2 {
       rawSettings.wheelTheme === 'carnival' || rawSettings.wheelTheme === 'contrast'
         ? rawSettings.wheelTheme
         : 'obsidian',
+    mood:
+      rawSettings.mood === 'festive' || rawSettings.mood === 'daylight'
+        ? rawSettings.mood
+        : 'noir',
+    eventTitle: typeof rawSettings.eventTitle === 'string' ? rawSettings.eventTitle.slice(0, 80) : '',
   };
 
   const contestants: Contestant[] = Array.isArray(obj.contestants)
@@ -518,6 +525,11 @@ export function workspaceReducer(
       const { payload } = action;
       return {
         ...state,
+        settings: {
+          ...state.settings,
+          ...(payload.mood ? { mood: payload.mood } : {}),
+          ...(payload.eventTitle !== undefined ? { eventTitle: payload.eventTitle.slice(0, 80) } : {}),
+        },
         ...(payload.contestants
           ? {
               contestants: payload.contestants.map((c) => ({

@@ -9,7 +9,7 @@ import {
   UploadSimple,
   X,
 } from '@phosphor-icons/react';
-import { Settings, WheelTheme } from '../types';
+import { AppMood, Settings, WheelTheme } from '../types';
 import Switch from './ui/Switch';
 import Slider from './ui/Slider';
 
@@ -24,10 +24,16 @@ interface SettingsDrawerProps {
   onImportBackup: (file: File) => void;
 }
 
+const OCCASION_MOODS: Array<{ id: AppMood; label: string; desc: string; swatches: string[] }> = [
+  { id: 'noir', label: 'Editorial Noir', desc: 'Gallery black & vermilion', swatches: ['#090909', '#f5f3ef', '#ff4d2e'] },
+  { id: 'festive', label: 'Festive Gala', desc: 'Crimson velvet & gold', swatches: ['#1c070a', '#8f1d24', '#f5c451'] },
+  { id: 'daylight', label: 'Daylight Team', desc: 'Bright paper & lively accents', swatches: ['#f8f5ef', '#2563eb', '#f05236'] },
+];
+
 const WHEEL_THEMES: Array<{ id: WheelTheme; label: string; swatches: string[] }> = [
-  { id: 'obsidian', label: 'Obsidian & Gold', swatches: ['#1c1c21', '#2c2b29', '#e5b94e'] },
-  { id: 'carnival', label: 'Jewel Carnival', swatches: ['#b45309', '#0f766e', '#be123c'] },
-  { id: 'contrast', label: 'High Contrast', swatches: ['#111827', '#facc15', '#38bdf8'] },
+  { id: 'obsidian', label: 'Match Occasion Mood (Auto)', swatches: ['#f4f1ea', '#121214', '#ff4d2e'] },
+  { id: 'carnival', label: 'Jewel Carnival', swatches: ['#c2410c', '#0f766e', '#be123c'] },
+  { id: 'contrast', label: 'High Contrast', swatches: ['#ffffff', '#090909', '#facc15'] },
 ];
 
 export default function SettingsDrawer({
@@ -55,8 +61,8 @@ export default function SettingsDrawer({
     >
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm" />
-        <Dialog.Content className="fixed right-0 top-0 z-50 h-[100dvh] w-[21rem] max-w-[92vw] bg-surface-container border-l border-white/[0.08] shadow-2xl flex flex-col focus:outline-none">
-          <div className="flex items-center justify-between px-6 py-5 border-b border-white/[0.07]">
+        <Dialog.Content className="fixed right-0 top-0 z-50 h-[100dvh] w-[21rem] max-w-[92vw] editorial-drawer flex flex-col focus:outline-none">
+          <div className="flex items-center justify-between px-6 py-5 border-b editorial-divider">
             <Dialog.Title className="text-base font-semibold tracking-tight text-on-surface">
               Settings
             </Dialog.Title>
@@ -72,6 +78,61 @@ export default function SettingsDrawer({
           </Dialog.Description>
 
           <div className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar">
+            <section className="space-y-4">
+              <h3 className="text-xs font-mono uppercase tracking-[0.18em] text-on-surface-variant">
+                Occasion &amp; Branding
+              </h3>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="settings-event-title"
+                  className="block text-xs font-medium text-on-surface"
+                >
+                  Event Title (optional)
+                </label>
+                <input
+                  id="settings-event-title"
+                  type="text"
+                  maxLength={80}
+                  value={settings.eventTitle}
+                  onChange={(e) => update({ eventTitle: e.target.value })}
+                  placeholder="e.g. 2026 Annual Gala Raffle"
+                  className="editorial-field w-full px-3 py-2 text-xs"
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-1.5">
+                {OCCASION_MOODS.map((mItem) => {
+                  const active = settings.mood === mItem.id;
+                  return (
+                    <button
+                      key={mItem.id}
+                      type="button"
+                      onClick={() => update({ mood: mItem.id })}
+                      aria-pressed={active}
+                      className={`flex items-center justify-between px-3 py-2.5 rounded-lg border text-left transition-all duration-200 cursor-pointer ${
+                        active
+                          ? 'bg-secondary/12 border-secondary text-on-surface'
+                          : 'bg-surface-container-low border-outline-variant/20 text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      <div>
+                        <p className="text-xs font-semibold">{mItem.label}</p>
+                        <p className="text-[10px] opacity-75">{mItem.desc}</p>
+                      </div>
+                      <span className="flex items-center gap-1" aria-hidden="true">
+                        {mItem.swatches.map((hex) => (
+                          <span
+                            key={hex}
+                            className="w-3.5 h-3.5 rounded-full border border-black/20"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
             <section className="space-y-4">
               <h3 className="text-xs font-medium text-on-surface-variant">Wheel</h3>
               <Switch

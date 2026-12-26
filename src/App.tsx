@@ -11,7 +11,7 @@ import {
   UsersThree,
   X,
 } from '@phosphor-icons/react';
-import { AppMode, PersistedWorkspaceV2 } from './types';
+import { AppMode, AppMood, PersistedWorkspaceV2 } from './types';
 import { useDisplayMode } from './hooks/useDisplayMode';
 import { WorkspaceProvider, useWorkspace } from './store/workspaceStore';
 import { ToastProvider, useToast } from './components/ui/ToastProvider';
@@ -97,8 +97,34 @@ function AppContent() {
     notify('Loaded shared setup from link.', { tone: 'success' });
   }, [dispatch, notify]);
 
+  // Sync Occasion Mood CSS variables & browser theme-color
+  useEffect(() => {
+    const mood = workspace.settings.mood ?? 'noir';
+    document.documentElement.dataset.mood = mood;
+    const themeColor =
+      mood === 'daylight' ? '#f8f5ef' : mood === 'festive' ? '#1c070a' : '#090909';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', themeColor);
+  }, [workspace.settings.mood]);
+
+  const handleSetMood = (mood: AppMood) => {
+    dispatch({
+      type: 'UPDATE_SETTINGS',
+      settings: { ...workspace.settings, mood },
+    });
+  };
+
+  const handleUpdateEventTitle = (eventTitle: string) => {
+    dispatch({
+      type: 'UPDATE_SETTINGS',
+      settings: { ...workspace.settings, eventTitle },
+    });
+  };
+
   const handleShareSetup = async () => {
     const url = buildShareUrl(window.location.href, {
+      mood: workspace.settings.mood,
+      eventTitle: workspace.settings.eventTitle,
       contestants: workspace.contestants,
       prizes: workspace.prizes,
       groupRegistry: workspace.groupDraft.registryText,
@@ -258,7 +284,7 @@ function AppContent() {
       </a>
 
       {/* Minimal Gallery Masthead */}
-      <header className="fixed top-0 inset-x-0 z-40 h-16 bg-[#090909]/88 backdrop-blur-md border-b border-white/[0.08]">
+      <header className="fixed top-0 inset-x-0 z-40 h-16 editorial-header backdrop-blur-md">
         <div className="max-w-[1380px] mx-auto h-full px-6 md:px-10 flex justify-between items-center gap-6">
           <button
             type="button"
@@ -300,6 +326,37 @@ function AppContent() {
           </nav>
 
           <div className="flex items-center gap-4">
+            {/* 1-Click Occasion Mood Switcher */}
+            <div
+              role="group"
+              aria-label="Occasion mood"
+              className="hidden sm:flex items-center gap-1.5 pr-3 border-r editorial-divider"
+            >
+              {(
+                [
+                  { id: 'noir', label: 'Editorial Noir', dot: '#18181b', ring: '#ff4d2e' },
+                  { id: 'festive', label: 'Festive Gala', dot: '#8f1d24', ring: '#f5c451' },
+                  { id: 'daylight', label: 'Daylight Team', dot: '#f8f5ef', ring: '#f05236' },
+                ] as const
+              ).map((mItem) => {
+                const active = workspace.settings.mood === mItem.id;
+                return (
+                  <button
+                    key={mItem.id}
+                    type="button"
+                    onClick={() => handleSetMood(mItem.id)}
+                    aria-label={`Switch mood to ${mItem.label}`}
+                    aria-pressed={active}
+                    title={mItem.label}
+                    className={`w-5 h-5 rounded-full transition-transform cursor-pointer flex items-center justify-center ${
+                      active ? 'scale-110 ring-2 ring-secondary ring-offset-2 ring-offset-background' : 'opacity-65 hover:opacity-100'
+                    }`}
+                    style={{ backgroundColor: mItem.dot, border: `1.5px solid ${mItem.ring}` }}
+                  />
+                );
+              })}
+            </div>
+
             <button
               type="button"
               onClick={() => void handleShareSetup()}
@@ -407,6 +464,7 @@ function AppContent() {
                     settings: { ...workspace.settings, removeWinnerAfterDraw: checked },
                   })
                 }
+                onUpdateEventTitle={handleUpdateEventTitle}
               />
             </Suspense>
           )}
@@ -425,6 +483,7 @@ function AppContent() {
                 }}
                 onClearHistory={requestClearNumberHistory}
                 onAddActivity={(activity) => dispatch({ type: 'ADD_ACTIVITY', activity })}
+                onUpdateEventTitle={handleUpdateEventTitle}
               />
             </Suspense>
           )}
@@ -456,6 +515,7 @@ function AppContent() {
                 onDeleteRoster={(id) => dispatch({ type: 'DELETE_ROSTER', id })}
                 onAddActivity={(activity) => dispatch({ type: 'ADD_ACTIVITY', activity })}
                 onNotify={(message, tone) => notify(message, { tone })}
+                onUpdateEventTitle={handleUpdateEventTitle}
               />
             </Suspense>
           )}

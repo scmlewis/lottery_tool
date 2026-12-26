@@ -17,6 +17,7 @@ import { computeDrawOdds, drawNumbers, generateId, secureRandomInt } from '../li
 import { DrawReceipt, createDrawReceipt, formatReceiptForChat } from '../lib/fairness';
 import Switch from './ui/Switch';
 import EditorialDrawer from './ui/EditorialDrawer';
+import EventTitleBanner from './ui/EventTitleBanner';
 
 interface NumberViewProps {
   batches: NumberBatchEntry[];
@@ -28,6 +29,7 @@ interface NumberViewProps {
   onClearDrawnNumbers: () => void;
   onClearHistory: () => void;
   onAddActivity: (activity: ActivityEntry) => void;
+  onUpdateEventTitle?: (title: string) => void;
 }
 
 const DRAW_DELAY_MS = 520;
@@ -60,6 +62,7 @@ export default function NumberView({
   onClearDrawnNumbers,
   onClearHistory,
   onAddActivity,
+  onUpdateEventTitle,
 }: NumberViewProps) {
   const [configOpen, setConfigOpen] = useState(false);
   const [minInput, setMinInput] = useState('1');
@@ -239,11 +242,19 @@ export default function NumberView({
       className="min-h-[calc(100dvh-7.5rem)] flex flex-col justify-between gap-8"
     >
       {/* Top Minimal Editorial Masthead */}
-      <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-white/[0.1]">
+      <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b editorial-divider">
         <div>
-          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-on-surface-variant">
-            02 // CSPRNG Monolith
-          </span>
+          {onUpdateEventTitle ? (
+            <EventTitleBanner
+              value={settings.eventTitle}
+              onChange={onUpdateEventTitle}
+              fallbackLabel="02 // CSPRNG Monolith"
+            />
+          ) : (
+            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-on-surface-variant">
+              02 // CSPRNG Monolith
+            </span>
+          )}
           <h1 className="font-headline font-extrabold text-3xl md:text-4xl tracking-[-0.03em] text-on-surface mt-0.5">
             Numbers
           </h1>

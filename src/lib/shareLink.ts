@@ -1,7 +1,9 @@
-import { Contestant, PrizeItem } from '../types';
+import { AppMood, Contestant, PrizeItem } from '../types';
 
 export interface SharedSetupPayload {
   v: 1;
+  mood?: AppMood;
+  eventTitle?: string;
   contestants?: Array<{ name: string; weight?: number }>;
   prizes?: Array<{ title: string; quantity: number }>;
   groupRegistry?: string;
@@ -30,6 +32,8 @@ function fromBase64Url(b64: string): string {
 export function buildShareUrl(
   baseUrl: string,
   data: {
+    mood?: AppMood;
+    eventTitle?: string;
     contestants: readonly Contestant[];
     prizes: readonly PrizeItem[];
     groupRegistry: string;
@@ -38,6 +42,8 @@ export function buildShareUrl(
 ): string {
   const payload: SharedSetupPayload = {
     v: 1,
+    ...(data.mood && data.mood !== 'noir' ? { mood: data.mood } : {}),
+    ...(data.eventTitle?.trim() ? { eventTitle: data.eventTitle.trim() } : {}),
     contestants: data.contestants.map((c) => ({
       name: c.name,
       ...(c.weight && c.weight > 1 ? { weight: c.weight } : {}),
@@ -63,6 +69,11 @@ export function parseShareHash(hash: string): SharedSetupPayload | null {
     if (!parsed || typeof parsed !== 'object' || parsed.v !== 1) return null;
     return {
       v: 1,
+      mood:
+        parsed.mood === 'festive' || parsed.mood === 'daylight' || parsed.mood === 'noir'
+          ? parsed.mood
+          : undefined,
+      eventTitle: typeof parsed.eventTitle === 'string' ? parsed.eventTitle.slice(0, 80) : undefined,
       contestants: Array.isArray(parsed.contestants)
         ? parsed.contestants.filter((c) => c && typeof c.name === 'string' && c.name.trim())
         : undefined,

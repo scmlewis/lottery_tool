@@ -28,6 +28,7 @@ import { generateId } from '../lib/random';
 import { useTransientFlag } from '../hooks/useTransientFlag';
 import RosterBar from './ui/RosterBar';
 import EditorialDrawer from './ui/EditorialDrawer';
+import EventTitleBanner from './ui/EventTitleBanner';
 import Switch from './ui/Switch';
 import PhysicsWheelCanvas, { PhysicsWheelHandle } from './wheel/PhysicsWheelCanvas';
 
@@ -52,6 +53,7 @@ interface WheelViewProps {
   onSaveRoster: (name: string, members: string[]) => void;
   onDeleteRoster: (id: string) => void;
   onToggleRemoveWinner?: (checked: boolean) => void;
+  onUpdateEventTitle?: (title: string) => void;
   onRecordWin: (params: {
     winnerId: string;
     winnerName: string;
@@ -105,6 +107,7 @@ export default function WheelView({
   onSaveRoster,
   onDeleteRoster,
   onToggleRemoveWinner,
+  onUpdateEventTitle,
   onRecordWin,
 }: WheelViewProps) {
   const [entriesOpen, setEntriesOpen] = useState(false);
@@ -344,11 +347,19 @@ export default function WheelView({
       className="min-h-[calc(100dvh-7.5rem)] flex flex-col justify-between gap-8"
     >
       {/* Top Minimal Editorial Masthead Strip */}
-      <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-white/[0.1]">
+      <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b editorial-divider">
         <div>
-          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-on-surface-variant">
-            01 // Physics Stage
-          </span>
+          {onUpdateEventTitle ? (
+            <EventTitleBanner
+              value={settings.eventTitle}
+              onChange={onUpdateEventTitle}
+              fallbackLabel="01 // Physics Stage"
+            />
+          ) : (
+            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-on-surface-variant">
+              01 // Physics Stage
+            </span>
+          )}
           <h1 className="font-headline font-extrabold text-3xl md:text-4xl tracking-[-0.03em] text-on-surface mt-0.5">
             {activePrize ? activePrize.title : 'The Wheel'}
           </h1>
@@ -428,6 +439,7 @@ export default function WheelView({
               ref={wheelRef}
               segments={segments}
               theme={settings.wheelTheme}
+              mood={settings.mood}
               isSpinning={isSpinning}
               onSpinStart={handleSpinStart}
               onPegCross={handlePegCross}

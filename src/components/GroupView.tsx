@@ -32,6 +32,7 @@ import { useTransientFlag } from '../hooks/useTransientFlag';
 import { useSoundEffects } from '../hooks/useSoundEffects';
 import RosterBar from './ui/RosterBar';
 import EditorialDrawer from './ui/EditorialDrawer';
+import EventTitleBanner from './ui/EventTitleBanner';
 
 const ACCENT_COLORS = [
   'border-secondary',
@@ -59,6 +60,7 @@ interface GroupViewProps {
   onDeleteRoster: (id: string) => void;
   onAddActivity: (activity: ActivityEntry) => void;
   onNotify: (message: string, tone?: 'info' | 'success' | 'error') => void;
+  onUpdateEventTitle?: (title: string) => void;
 }
 
 export default function GroupView({
@@ -75,6 +77,7 @@ export default function GroupView({
   onDeleteRoster,
   onAddActivity,
   onNotify,
+  onUpdateEventTitle,
 }: GroupViewProps) {
   const [configOpen, setConfigOpen] = useState(false);
   const [ruleA, setRuleA] = useState('');
@@ -152,7 +155,12 @@ export default function GroupView({
 
   const handleExportPng = () => {
     if (groups.length === 0) return;
-    if (exportGroupsAsPng(groups, 'lucky-draw-teams.png')) {
+    if (
+      exportGroupsAsPng(groups, 'lucky-draw-teams.png', {
+        eventTitle: settings.eventTitle,
+        mood: settings.mood,
+      })
+    ) {
       onNotify('Team sheet PNG downloaded.', 'success');
     }
   };
@@ -166,11 +174,19 @@ export default function GroupView({
       className="min-h-[calc(100dvh-7.5rem)] flex flex-col justify-between gap-10"
     >
       {/* Top Minimal Editorial Masthead */}
-      <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-white/[0.1]">
+      <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b editorial-divider">
         <div>
-          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-on-surface-variant">
-            03 // Team Board
-          </span>
+          {onUpdateEventTitle ? (
+            <EventTitleBanner
+              value={settings.eventTitle}
+              onChange={onUpdateEventTitle}
+              fallbackLabel="03 // Team Board"
+            />
+          ) : (
+            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-on-surface-variant">
+              03 // Team Board
+            </span>
+          )}
           <h1 className="font-headline font-extrabold text-3xl md:text-4xl tracking-[-0.03em] text-on-surface mt-0.5">
             Teams
           </h1>

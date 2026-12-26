@@ -1,5 +1,7 @@
 export type AppMode = 'dashboard' | 'wheel' | 'number' | 'group';
 
+export type AppMood = 'noir' | 'festive' | 'daylight';
+
 export type WheelTheme = 'obsidian' | 'carnival' | 'contrast';
 
 export interface Contestant {
@@ -76,6 +78,8 @@ export interface Settings {
   confettiEnabled: boolean;
   autoAdvanceSeconds: number;
   wheelTheme: WheelTheme;
+  mood: AppMood;
+  eventTitle: string;
 }
 
 export interface GroupDraftState {
